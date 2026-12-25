@@ -50,8 +50,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © 2010–2026 JetBrains s.r.o. and Kotlin Programming Language contributors",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://kotlinlang.org",
-            summaryEn = "Kotlin language runtime and standard library.",
-            summaryZh = "Kotlin 语言运行时与标准库。",
+            summaryEn = "Kotlin language runtime and standard library",
+            summaryZh = "Kotlin 语言运行时与标准库",
         ),
         OpenSourceDependency(
             id = "kotlinx-coroutines",
@@ -61,8 +61,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © 2000–2026 JetBrains s.r.o.",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://github.com/Kotlin/kotlinx.coroutines",
-            summaryEn = "Structured concurrency and asynchronous Flow primitives for Kotlin.",
-            summaryZh = "Kotlin 结构化并发与异步 Flow 数据流库。",
+            summaryEn = "Structured concurrency and asynchronous Flow primitives for Kotlin",
+            summaryZh = "Kotlin 结构化并发与异步 Flow 数据流库",
         ),
         OpenSourceDependency(
             id = "kotlinx-serialization",
@@ -72,8 +72,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © 2017–2026 JetBrains s.r.o.",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://github.com/Kotlin/kotlinx.serialization",
-            summaryEn = "Multiplatform JSON serialization for catalog metadata, routes, and preferences.",
-            summaryZh = "用于目录元数据、导航路由键与本地偏好的 JSON 序列化库。",
+            summaryEn = "Multiplatform JSON serialization for catalog metadata, routes, and preferences",
+            summaryZh = "用于目录元数据、导航路由键与本地偏好的 JSON 序列化库",
         ),
         OpenSourceDependency(
             id = "compose-material3",
@@ -83,8 +83,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © The Android Open Source Project",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://developer.android.com/jetpack/compose",
-            summaryEn = "Declarative UI toolkit, Material 3 Expressive components, Adaptive Navigation Suite, and extended icons.",
-            summaryZh = "声明式 UI 工具包、Material 3 Expressive 组件、自适应导航套件与扩展图标库。",
+            summaryEn = "Declarative UI toolkit, Material 3 Expressive components, Adaptive Navigation Suite, and extended icons",
+            summaryZh = "声明式 UI 工具包、Material 3 Expressive 组件、自适应导航套件与扩展图标库",
         ),
         OpenSourceDependency(
             id = "navigation3",
@@ -94,8 +94,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © The Android Open Source Project",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://developer.android.com/guide/navigation/navigation-3",
-            summaryEn = "Type-safe Compose back-stack navigation and predictive back gesture handling.",
-            summaryZh = "类型安全的 Compose 导航栈与预测性返回手势框架。",
+            summaryEn = "Type-safe Compose back-stack navigation and predictive back gesture handling",
+            summaryZh = "类型安全的 Compose 导航栈与预测性返回手势框架",
         ),
         OpenSourceDependency(
             id = "androidx-core-lifecycle",
@@ -105,8 +105,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © The Android Open Source Project",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://developer.android.com/jetpack/androidx",
-            summaryEn = "Core Android KTX utilities, ViewModel lifecycle state, Preferences DataStore, and Baseline Profile installation.",
-            summaryZh = "AndroidX 核心扩展、ViewModel 生命周期状态管理、DataStore 持久化与基准配置文件安装器。",
+            summaryEn = "Core Android KTX utilities, ViewModel lifecycle state, Preferences DataStore, and Baseline Profile installation",
+            summaryZh = "AndroidX 核心扩展、ViewModel 生命周期状态管理、DataStore 持久化与基准配置文件安装器",
         ),
         OpenSourceDependency(
             id = "okhttp",
@@ -116,8 +116,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © 2019 Square, Inc.",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://square.github.io/okhttp/",
-            summaryEn = "HTTP client used for HTTPS-only catalog fetches, variable font downloads, and SVG retrieval.",
-            summaryZh = "用于 HTTPS 元数据拉取、可变字体下载与 SVG 获取的 HTTP 客户端。",
+            summaryEn = "HTTP client used for HTTPS-only catalog fetches, variable font downloads, and SVG retrieval",
+            summaryZh = "用于 HTTPS 元数据拉取、可变字体下载与 SVG 获取的 HTTP 客户端",
         ),
         OpenSourceDependency(
             id = "material-symbols",
@@ -127,8 +127,8 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © Google LLC",
             licenseSpdx = SPDX_APACHE_2,
             url = "https://github.com/google/material-design-icons",
-            summaryEn = "Variable symbol icon fonts, classic icon fonts, and static SVG icon assets.",
-            summaryZh = "Material Symbols 可变图标字体、经典 Material Icons 字体与静态 SVG 资产。",
+            summaryEn = "Variable symbol icon fonts, classic icon fonts, and static SVG icon assets",
+            summaryZh = "Material Symbols 可变图标字体、经典 Material Icons 字体与静态 SVG 资产",
         ),
         OpenSourceDependency(
             id = "google-fonts-catalog",
@@ -138,25 +138,13 @@ object OpenSourceLicensesCatalog {
             copyright = "Copyright © Google LLC and respective font designers & foundries",
             licenseSpdx = SPDX_OFL_1_1,
             url = "https://github.com/google/fonts",
-            summaryEn = "Open-source font catalog and Noto families (individual fonts are licensed under SIL OFL 1.1, Apache 2.0, or UFL 1.0).",
-            summaryZh = "开源字体目录与 Noto 多语言字体（各字体分别采用 SIL OFL 1.1、Apache 2.0 或 UFL 1.0 许可）。",
+            summaryEn = "Open-source font catalog and Noto families (individual fonts are licensed under SIL OFL 1.1, Apache 2.0, or UFL 1.0)",
+            summaryZh = "开源字体目录与 Noto 多语言字体（各字体分别采用 SIL OFL 1.1、Apache 2.0 或 UFL 1.0 许可）",
         ),
     )
 
     fun licenseBySpdx(spdxId: String): LicenseFullText =
         licenses.firstOrNull { it.spdxId.equals(spdxId, ignoreCase = true) } ?: licenses.first()
-
-    fun filterDependencies(query: String, isChinese: Boolean): List<OpenSourceDependency> {
-        val q = query.trim().lowercase()
-        if (q.isEmpty()) return dependencies
-        return dependencies.filter { dep ->
-            dep.name.lowercase().contains(q) ||
-                dep.artifact.lowercase().contains(q) ||
-                dep.copyright.lowercase().contains(q) ||
-                dep.licenseSpdx.lowercase().contains(q) ||
-                dep.summary(isChinese).lowercase().contains(q)
-        }
-    }
 
     private const val APACHE_2_0_TEXT = """Apache License
 Version 2.0, January 2004

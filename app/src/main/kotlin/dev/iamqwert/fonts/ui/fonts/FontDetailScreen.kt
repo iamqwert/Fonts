@@ -527,7 +527,11 @@ fun FontDetailScreen(
                     }
                     MetaRow(
                         stringResource(R.string.license),
-                        if (family.isOpenSource) stringResource(R.string.open_source) else "Proprietary",
+                        if (family.isOpenSource) {
+                            stringResource(R.string.open_source)
+                        } else {
+                            stringResource(R.string.proprietary_license)
+                        },
                     )
                     MetaRow(stringResource(R.string.weights), family.weights.joinToString(", "))
                     if (family.lastModified.isNotBlank()) {

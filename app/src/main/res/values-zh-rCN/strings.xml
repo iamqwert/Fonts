@@ -72,6 +72,7 @@
     <string name="designers">设计师</string>
     <string name="license">授权协议</string>
     <string name="open_source">开源字体</string>
+    <string name="proprietary_license">专有许可</string>
     <string name="subsets">字符集</string>
     <string name="weights">字重</string>
     <string name="axes_count">可变（%1$d 轴）</string>
@@ -213,16 +214,12 @@
     <string name="storage_total">总计</string>
     <string name="clear_cache">清理缓存</string>
     <string name="cache_cleared">缓存已清理</string>
-    <string name="about_licenses_title">开源数据与许可</string>
-    <string name="about_licenses_body">字体与目录元数据来自 Google Fonts（SIL OFL / Apache 2.0 / UFL 许可）；Material Symbols 与 Material Icons 采用 Apache 2.0 许可。</string>
     <string name="about_licenses_entry_subtitle">第三方依赖、商标免责与许可证全文</string>
     <string name="licenses_title">开放源代码许可</string>
-    <string name="licenses_count_subtitle">共 %1$d / %2$d 项声明</string>
     <string name="licenses_trademark_title">非官方客户端与商标声明</string>
     <string name="licenses_trademark_body">本应用为独立开源客户端，与 Google LLC 无隶属、背书或赞助关系；Google Fonts、Material Symbols、Material Icons、Noto 与 Android 均为 Google LLC 的商标。</string>
     <string name="licenses_assets_title">字体与图标资产许可说明</string>
     <string name="licenses_assets_body">Material Symbols 与 Material Icons 采用 Apache License 2.0 许可；通过 Google Fonts 获取的各字体分别遵循其作者声明的开源许可（主要为 SIL OFL 1.1、Apache 2.0 或 UFL 1.0），商用再分发前请核对对应字体的具体许可条款。</string>
-    <string name="licenses_search_hint">搜索开源库、包名或协议</string>
     <string name="licenses_view_full_text">查看许可全文</string>
     <string name="licenses_homepage">项目主页</string>
 </resources>

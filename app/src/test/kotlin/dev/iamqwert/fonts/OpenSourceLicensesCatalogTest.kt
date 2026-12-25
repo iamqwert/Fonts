@@ -19,16 +19,8 @@ class OpenSourceLicensesCatalogTest {
             assertTrue("Invalid URL for ${dep.id}", dep.url.startsWith("https://"))
             val fullLicense = OpenSourceLicensesCatalog.licenseBySpdx(dep.licenseSpdx)
             assertTrue("Empty full license text for ${dep.licenseSpdx}", fullLicense.fullText.length > 500)
+            assertFalse("SummaryEn should not end with period for ${dep.id}", dep.summaryEn.endsWith("."))
+            assertFalse("SummaryZh should not end with period for ${dep.id}", dep.summaryZh.endsWith("。"))
         }
-    }
-
-    @Test
-    fun filterDependencies_matchesByNameArtifactAndLicense() {
-        val okhttp = OpenSourceLicensesCatalog.filterDependencies("okhttp", isChinese = false)
-        assertTrue(okhttp.any { it.id == "okhttp" })
-
-        val ofl = OpenSourceLicensesCatalog.filterDependencies("OFL-1.1", isChinese = true)
-        assertFalse(ofl.isEmpty())
-        assertTrue(ofl.all { it.licenseSpdx == OpenSourceLicensesCatalog.SPDX_OFL_1_1 })
     }
 }

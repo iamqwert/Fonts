@@ -23,12 +23,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
-import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Gavel
 import androidx.compose.material.icons.rounded.Info
-import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilledTonalButton
@@ -37,7 +35,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
@@ -83,12 +80,7 @@ fun LicensesScreen(
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
     val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
-    var query by rememberSaveable { mutableStateOf("") }
     var activeLicenseSpdx by rememberSaveable { mutableStateOf<String?>(null) }
-
-    val filteredDependencies = remember(query, isChinese) {
-        OpenSourceLicensesCatalog.filterDependencies(query, isChinese)
-    }
     val activeLicense: LicenseFullText? = remember(activeLicenseSpdx) {
         activeLicenseSpdx?.let(OpenSourceLicensesCatalog::licenseBySpdx)
     }
@@ -99,20 +91,7 @@ fun LicensesScreen(
         modifier = modifier.fillMaxSize(),
         topBar = {
             TopAppBar(
-                title = {
-                    Column {
-                        Text(stringResource(R.string.licenses_title))
-                        Text(
-                            text = stringResource(
-                                R.string.licenses_count_subtitle,
-                                filteredDependencies.size,
-                                OpenSourceLicensesCatalog.dependencies.size,
-                            ),
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                    }
-                },
+                title = { Text(stringResource(R.string.licenses_title)) },
                 navigationIcon = {
                     IconButton(onClick = onBack) {
                         Icon(
@@ -224,28 +203,8 @@ fun LicensesScreen(
                 }
             }
 
-            // 3. Search box
-            item(key = "licenses_search") {
-                OutlinedTextField(
-                    value = query,
-                    onValueChange = { query = it },
-                    placeholder = { Text(stringResource(R.string.licenses_search_hint)) },
-                    leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
-                    trailingIcon = {
-                        if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }) {
-                                Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
-                            }
-                        }
-                    },
-                    singleLine = true,
-                    shape = CircleShape,
-                    modifier = Modifier.fillMaxWidth(),
-                )
-            }
-
-            // 4. Third-party library cards
-            items(filteredDependencies, key = { it.id }) { dep ->
+            // 3. Third-party library cards
+            items(OpenSourceLicensesCatalog.dependencies, key = { it.id }) { dep ->
                 DependencyLicenseCard(
                     dependency = dep,
                     isChinese = isChinese,

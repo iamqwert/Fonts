@@ -72,6 +72,7 @@
     <string name="designers">Designers</string>
     <string name="license">License</string>
     <string name="open_source">Open Source</string>
+    <string name="proprietary_license">Proprietary</string>
     <string name="subsets">Subsets</string>
     <string name="weights">Weights</string>
     <string name="axes_count">Variable (%1$d axes)</string>
@@ -213,16 +214,12 @@
     <string name="storage_total">Total</string>
     <string name="clear_cache">Clear cache</string>
     <string name="cache_cleared">Cache cleared</string>
-    <string name="about_licenses_title">Open-source data &amp; licenses</string>
-    <string name="about_licenses_body">Font families and metadata are served from Google Fonts (SIL OFL / Apache 2.0 / UFL). Material Symbols &amp; Icons are licensed under Apache 2.0.</string>
     <string name="about_licenses_entry_subtitle">Dependencies, trademark notice &amp; full texts</string>
     <string name="licenses_title">Open-source licenses</string>
-    <string name="licenses_count_subtitle">%1$d of %2$d notices</string>
     <string name="licenses_trademark_title">Unofficial client &amp; trademark notice</string>
     <string name="licenses_trademark_body">Fonts is an independent open-source client and is not affiliated with, endorsed by, or sponsored by Google LLC. Google Fonts, Material Symbols, Material Icons, Noto, and Android are trademarks of Google LLC.</string>
     <string name="licenses_assets_title">Font &amp; icon asset licenses</string>
     <string name="licenses_assets_body">Material Symbols and Material Icons are licensed under Apache License 2.0. Typefaces fetched from Google Fonts are licensed individually by their respective authors (typically SIL OFL 1.1, Apache 2.0, or UFL 1.0); verify each font\'s license before commercial redistribution.</string>
-    <string name="licenses_search_hint">Search libraries or licenses</string>
     <string name="licenses_view_full_text">View license</string>
     <string name="licenses_homepage">Website</string>
 </resources>
