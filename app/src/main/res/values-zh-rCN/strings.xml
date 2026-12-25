@@ -112,4 +112,47 @@
     <string name="min_styles_any">不限</string>
     <string name="min_styles_value">≥ %1$d 种样式</string>
     <string name="filter_axes">包含可变轴</string>
+
+    <string name="compare_fonts">对比</string>
+    <string name="compare_title">字体对比</string>
+    <string name="compare_add">加入对比</string>
+    <string name="compare_remove">移出对比</string>
+    <string name="compare_add_font">添加字体</string>
+    <string name="compare_start">开始对比（%1$d）</string>
+    <string name="compare_max_reached">最多可同时对比 %1$d 款字体</string>
+    <string name="compare_need_two">至少选择 2 款字体即可并排对比</string>
+    <string name="compare_empty_title">并排对比 2~4 款字体</string>
+    <string name="compare_empty_subtitle">使用同一段预览文本、字号与字重，实时对比多款字体的字形与排版表现。</string>
+    <string name="compare_quick_presets">快速对比预设</string>
+    <string name="compare_layout_side_by_side">并排</string>
+    <string name="compare_layout_stacked">堆叠</string>
+    <string name="compare_weight">字重</string>
+    <string name="compare_closest_weight">%1$d（最近）</string>
+    <string name="compare_specs_title">参数对比</string>
+    <string name="compare_spec_category">分类</string>
+    <string name="compare_spec_type">类型</string>
+    <string name="compare_spec_weights">字重范围</string>
+    <string name="compare_spec_italic">斜体支持</string>
+    <string name="compare_spec_subsets">字符集数</string>
+    <string name="compare_yes">支持</string>
+    <string name="compare_no">无</string>
+    <string name="compare_add_second_prompt">再添加一款字体开始对比</string>
+    <string name="compare_picker_title">选择对比字体（%1$d/%2$d）</string>
+    <string name="compare_details">详情</string>
+
+    <string name="library_title">收藏与历史</string>
+    <string name="tab_favorites">收藏</string>
+    <string name="tab_history">最近浏览</string>
+    <string name="add_favorite">加入收藏</string>
+    <string name="remove_favorite">取消收藏</string>
+    <string name="favorites_fonts_section">收藏的字体（%1$d）</string>
+    <string name="favorites_icons_section">收藏的图标（%1$d）</string>
+    <string name="favorites_empty_title">还没有收藏</string>
+    <string name="favorites_empty_subtitle">点击字体或图标详情中的红心按钮，即可快速收藏并随时回访。</string>
+    <string name="history_empty_title">暂无浏览记录</string>
+    <string name="history_empty_subtitle">你打开过的字体与图标会自动记录在这里，方便随时回看。</string>
+    <string name="clear_history">清空历史</string>
+    <string name="clear_favorites">清空收藏</string>
+    <string name="history_type_font">字体</string>
+    <string name="history_type_icon">图标</string>
 </resources>

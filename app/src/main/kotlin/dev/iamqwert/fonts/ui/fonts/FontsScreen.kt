@@ -1,6 +1,7 @@
 package dev.iamqwert.fonts.ui.fonts
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
@@ -15,7 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -28,19 +29,24 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkAdded
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Badge
+import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -64,7 +70,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -92,16 +100,27 @@ fun FontsScreen(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onOpenBag: () -> Unit,
+    onOpenLibrary: () -> Unit,
     onOpenFontDetail: (String) -> Unit,
+    onOpenCompare: () -> Unit,
+    onShowMessage: (String) -> Unit,
     isWideScreen: Boolean,
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsState()
+    val context = LocalContext.current
     val navBarBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomClearance = if (isWideScreen) navBarBottom + 24.dp else navBarBottom + 96.dp
     val defaultPreview = stringResource(R.string.default_font_preview)
     val sampleText = state.filter.previewText.ifBlank { defaultPreview }
     val useMenuSubset = state.filter.previewText.isBlank()
+    val compareSet = remember(state.compare.familyNames) { state.compare.familyNames.toSet() }
+
+    val onToggleCompare: (String) -> Unit = { familyName ->
+        if (!viewModel.toggleCompareFont(familyName)) {
+            onShowMessage(context.getString(R.string.compare_max_reached, FontsViewModel.MAX_COMPARE_FONTS))
+        }
+    }
 
     val previewTextState = rememberTextFieldState(initialText = state.filter.previewText)
     val latestPreviewText by rememberUpdatedState(state.filter.previewText)
@@ -126,78 +145,166 @@ fun FontsScreen(
         FontViewMode.PREVIEW -> GridCells.Fixed(if (isWideScreen) 2 else 1)
     }
 
-    PullToRefreshBox(
-        isRefreshing = state.isRefreshing,
-        onRefresh = { viewModel.refresh() },
-        modifier = modifier.fillMaxSize(),
-    ) {
-        LazyVerticalGrid(
-            columns = columns,
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 16.dp,
-                end = 16.dp,
-                top = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() },
-                bottom = bottomClearance,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+    Column(modifier = modifier.fillMaxSize()) {
+        // Pinned top search bar
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            // Top search bar
-            item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                TopSearchHeader(
-                    query = state.filter.query,
-                    onQueryChange = viewModel::setQuery,
-                    placeholder = stringResource(R.string.search_fonts),
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = onToggleTheme,
-                    bagCount = state.bag.totalCount,
-                    onOpenBag = onOpenBag,
-                    modifier = Modifier.padding(horizontal = 0.dp),
-                )
-            }
+            TopSearchHeader(
+                query = state.filter.query,
+                onQueryChange = viewModel::setQuery,
+                placeholder = stringResource(R.string.search_fonts),
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
+                bagCount = state.bag.totalCount,
+                onOpenBag = onOpenBag,
+                favoritesCount = state.library.totalFavorites,
+                onOpenLibrary = onOpenLibrary,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp),
+            )
+        }
 
-            // Filters button + 3-way view mode toggle (inspired by Google Fonts)
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            LazyVerticalGrid(
+                columns = columns,
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 16.dp,
+                    end = 16.dp,
+                    top = 4.dp,
+                    bottom = bottomClearance,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+
+            // Filters + Compare buttons + compact view mode cycle button
             item(span = { GridItemSpan(maxLineSpan) }, key = "controls") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    OutlinedButton(
-                        onClick = { viewModel.setFiltersSheetVisible(true) },
-                        shape = CircleShape,
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
-                        Spacer(Modifier.size(8.dp))
-                        Text(stringResource(R.string.filter))
-                        if (activeFilterCount > 0) {
+                        OutlinedButton(
+                            onClick = { viewModel.setFiltersSheetVisible(true) },
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Badge { Text(activeFilterCount.toString()) }
+                            Text(stringResource(R.string.filter))
+                            if (activeFilterCount > 0) {
+                                Spacer(Modifier.size(6.dp))
+                                Badge { Text(activeFilterCount.toString()) }
+                            }
+                        }
+                        OutlinedButton(
+                            onClick = onOpenCompare,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text(stringResource(R.string.compare_fonts))
+                            if (state.compare.familyNames.isNotEmpty()) {
+                                Spacer(Modifier.size(6.dp))
+                                Badge { Text(state.compare.familyNames.size.toString()) }
+                            }
                         }
                     }
 
-                    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-                        ToggleButton(
-                            checked = state.filter.viewMode == FontViewMode.LIST,
-                            onCheckedChange = { viewModel.setViewMode(FontViewMode.LIST) },
-                            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
+                    val (viewIcon, viewDesc, nextMode) = when (state.filter.viewMode) {
+                        FontViewMode.PREVIEW -> Triple(Icons.Rounded.Image, R.string.view_preview, FontViewMode.GRID)
+                        FontViewMode.GRID -> Triple(Icons.Rounded.GridView, R.string.view_grid, FontViewMode.LIST)
+                        FontViewMode.LIST -> Triple(Icons.Rounded.ViewAgenda, R.string.view_list, FontViewMode.PREVIEW)
+                    }
+                    FilledTonalIconButton(
+                        onClick = { viewModel.setViewMode(nextMode) },
+                        modifier = Modifier.size(40.dp),
+                    ) {
+                        Icon(
+                            imageVector = viewIcon,
+                            contentDescription = stringResource(viewDesc),
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                }
+            }
+
+            // Active compare selection tray
+            if (state.compare.familyNames.isNotEmpty()) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "compare_tray") {
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(20.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.55f),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
                         ) {
-                            Icon(Icons.Rounded.ViewAgenda, contentDescription = stringResource(R.string.view_list), modifier = Modifier.size(18.dp))
-                        }
-                        ToggleButton(
-                            checked = state.filter.viewMode == FontViewMode.GRID,
-                            onCheckedChange = { viewModel.setViewMode(FontViewMode.GRID) },
-                            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-                        ) {
-                            Icon(Icons.Rounded.GridView, contentDescription = stringResource(R.string.view_grid), modifier = Modifier.size(18.dp))
-                        }
-                        ToggleButton(
-                            checked = state.filter.viewMode == FontViewMode.PREVIEW,
-                            onCheckedChange = { viewModel.setViewMode(FontViewMode.PREVIEW) },
-                            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-                        ) {
-                            Icon(Icons.Rounded.Image, contentDescription = stringResource(R.string.view_preview), modifier = Modifier.size(18.dp))
+                            FlowRow(
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                state.compare.familyNames.forEach { name ->
+                                    InputChip(
+                                        selected = true,
+                                        onClick = { viewModel.removeCompareFont(name) },
+                                        label = {
+                                            Text(
+                                                text = name,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        },
+                                        trailingIcon = {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Close,
+                                                contentDescription = stringResource(R.string.compare_remove),
+                                                modifier = Modifier.size(16.dp),
+                                            )
+                                        },
+                                        shape = RoundedCornerShape(10.dp),
+                                    )
+                                }
+                            }
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween,
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                TextButton(
+                                    onClick = viewModel::clearCompareFonts,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                ) {
+                                    Text(stringResource(R.string.clear_bag))
+                                }
+                                Button(
+                                    onClick = onOpenCompare,
+                                    shape = CircleShape,
+                                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                                ) {
+                                    Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                                    Spacer(Modifier.size(6.dp))
+                                    Text(stringResource(R.string.compare_start, state.compare.familyNames.size))
+                                }
+                            }
                         }
                     }
                 }
@@ -298,21 +405,26 @@ fun FontsScreen(
             } else {
                 items(state.families, key = { it.family }) { family ->
                     val inBag = state.bag.containsFont(family.family)
+                    val inCompare = compareSet.contains(family.family)
                     when (state.filter.viewMode) {
                         FontViewMode.LIST -> FontListRow(
                             family = family,
                             inBag = inBag,
+                            inCompare = inCompare,
                             typefaceCache = viewModel.typefaceCache,
                             onClick = { onOpenFontDetail(family.family) },
                             onToggleBag = { viewModel.toggleFontInBag(family) },
+                            onToggleCompare = { onToggleCompare(family.family) },
                         )
                         FontViewMode.GRID -> FontGridCard(
                             family = family,
                             sampleText = sampleText,
                             useMenuSubset = useMenuSubset,
                             inBag = inBag,
+                            inCompare = inCompare,
                             typefaceCache = viewModel.typefaceCache,
                             onClick = { onOpenFontDetail(family.family) },
+                            onToggleCompare = { onToggleCompare(family.family) },
                         )
                         FontViewMode.PREVIEW -> FontPreviewCard(
                             family = family,
@@ -320,10 +432,13 @@ fun FontsScreen(
                             previewSizeSp = state.filter.previewSizeSp,
                             useMenuSubset = useMenuSubset,
                             inBag = inBag,
+                            inCompare = inCompare,
                             typefaceCache = viewModel.typefaceCache,
                             onClick = { onOpenFontDetail(family.family) },
                             onToggleBag = { viewModel.toggleFontInBag(family) },
+                            onToggleCompare = { onToggleCompare(family.family) },
                         )
+                        }
                     }
                 }
             }
@@ -355,9 +470,11 @@ private fun FontPreviewCard(
     previewSizeSp: Float,
     useMenuSubset: Boolean,
     inBag: Boolean,
+    inCompare: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
     onToggleBag: () -> Unit,
+    onToggleCompare: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
@@ -394,7 +511,7 @@ private fun FontPreviewCard(
                 }
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                 ) {
                     val metaBadge = if (family.isVariable) {
                         "VF · ${family.axes.size}"
@@ -418,6 +535,14 @@ private fun FontPreviewCard(
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                        )
+                    }
+                    IconButton(onClick = onToggleCompare, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                            contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                            tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                     IconButton(onClick = onToggleBag, modifier = Modifier.size(34.dp)) {
@@ -453,47 +578,72 @@ private fun FontGridCard(
     sampleText: String,
     useMenuSubset: Boolean,
     inBag: Boolean,
+    inCompare: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
+    onToggleCompare: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
         shape = RoundedCornerShape(22.dp),
-        color = if (inBag) {
-            MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+        color = when {
+            inCompare -> MaterialTheme.colorScheme.secondaryContainer.copy(alpha = 0.6f)
+            inBag -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            else -> MaterialTheme.colorScheme.surfaceContainerLow
         },
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(148.dp)
+                .height(156.dp)
                 .padding(14.dp),
-            verticalArrangement = Arrangement.SpaceBetween,
         ) {
-            FontPreviewText(
-                family = family.family,
-                text = if (useMenuSubset) "Aa Bb Cc" else sampleText.take(18),
-                typefaceCache = typefaceCache,
-                fontSize = 26.sp,
-                color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 2,
-                useMenuSubset = useMenuSubset,
-            )
-            Column {
-                Text(
-                    text = family.label,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+                    .clipToBounds(),
+                contentAlignment = Alignment.CenterStart,
+            ) {
+                FontPreviewText(
+                    family = family.family,
+                    text = if (useMenuSubset) "Aa Bb Cc" else sampleText.take(18),
+                    typefaceCache = typefaceCache,
+                    fontSize = 24.sp,
+                    lineHeight = 30.sp,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 2,
+                    useMenuSubset = useMenuSubset,
                 )
-                Text(
-                    text = if (family.isVariable) "${family.category} · VF" else family.category,
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                )
+            }
+            Spacer(Modifier.height(6.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.Bottom,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = family.label,
+                        style = MaterialTheme.typography.titleSmall,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = if (family.isVariable) "${family.category} · VF" else family.category,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                    )
+                }
+                IconButton(onClick = onToggleCompare, modifier = Modifier.size(30.dp)) {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                        contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                        tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
             }
         }
     }
@@ -503,9 +653,11 @@ private fun FontGridCard(
 private fun FontListRow(
     family: FontFamilyItem,
     inBag: Boolean,
+    inCompare: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
     onToggleBag: () -> Unit,
+    onToggleCompare: () -> Unit,
 ) {
     Surface(
         onClick = onClick,
@@ -517,7 +669,7 @@ private fun FontListRow(
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 14.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             FontPreviewText(
                 family = family.family,
@@ -541,11 +693,20 @@ private fun FontListRow(
                     maxLines = 1,
                 )
             }
-            IconButton(onClick = onToggleBag) {
+            IconButton(onClick = onToggleCompare, modifier = Modifier.size(36.dp)) {
+                Icon(
+                    imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                    contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                    tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+            IconButton(onClick = onToggleBag, modifier = Modifier.size(36.dp)) {
                 Icon(
                     imageVector = if (inBag) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
                     contentDescription = stringResource(R.string.add_to_bag),
                     tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(20.dp),
                 )
             }
         }

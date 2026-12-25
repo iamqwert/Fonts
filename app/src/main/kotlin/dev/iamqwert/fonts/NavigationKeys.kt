@@ -11,3 +11,9 @@ data class FontDetailRoute(val family: String) : NavKey
 
 @Serializable
 data object BagRoute : NavKey
+
+@Serializable
+data object FontCompareRoute : NavKey
+
+@Serializable
+data object LibraryRoute : NavKey

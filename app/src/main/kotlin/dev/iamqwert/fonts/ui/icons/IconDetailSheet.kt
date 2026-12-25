@@ -28,6 +28,8 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.RemoveShoppingCart
 import androidx.compose.material.icons.rounded.Share
@@ -92,11 +94,13 @@ fun IconDetailSheet(
     svg: String?,
     isLoadingSvg: Boolean,
     inBag: Boolean,
+    isFavorite: Boolean,
     typefaceCache: TypefaceCache,
     onAxesChange: (SymbolAxes) -> Unit,
     onAxesFinished: () -> Unit,
     onResetAxes: () -> Unit,
     onToggleBag: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onExportSvg: suspend (Context) -> Result<String>,
     onExportPng: suspend (Context, Int, Int) -> Result<String>,
     onExportXml: suspend (Context) -> Result<String>,
@@ -122,11 +126,13 @@ fun IconDetailSheet(
             svg = svg,
             isLoadingSvg = isLoadingSvg,
             inBag = inBag,
+            isFavorite = isFavorite,
             typefaceCache = typefaceCache,
             onAxesChange = onAxesChange,
             onAxesFinished = onAxesFinished,
             onResetAxes = onResetAxes,
             onToggleBag = onToggleBag,
+            onToggleFavorite = onToggleFavorite,
             onExportSvg = onExportSvg,
             onExportPng = onExportPng,
             onExportXml = onExportXml,
@@ -151,11 +157,13 @@ fun IconDetailContent(
     svg: String?,
     isLoadingSvg: Boolean,
     inBag: Boolean,
+    isFavorite: Boolean,
     typefaceCache: TypefaceCache,
     onAxesChange: (SymbolAxes) -> Unit,
     onAxesFinished: () -> Unit,
     onResetAxes: () -> Unit,
     onToggleBag: () -> Unit,
+    onToggleFavorite: () -> Unit,
     onExportSvg: suspend (Context) -> Result<String>,
     onExportPng: suspend (Context, Int, Int) -> Result<String>,
     onExportXml: suspend (Context) -> Result<String>,
@@ -240,6 +248,13 @@ fun IconDetailContent(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onToggleFavorite) {
+                    Icon(
+                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                        contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite),
+                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
                 IconButton(onClick = { invertPreview = !invertPreview }) {
                     Icon(
                         imageVector = Icons.Rounded.Contrast,

@@ -48,11 +48,14 @@ import dev.iamqwert.fonts.ui.bag.BagViewModel
 import dev.iamqwert.fonts.ui.components.FloatingNavBar
 import dev.iamqwert.fonts.ui.components.MainTab
 import dev.iamqwert.fonts.ui.components.StatusBarProtection
+import dev.iamqwert.fonts.ui.fonts.FontCompareScreen
 import dev.iamqwert.fonts.ui.fonts.FontDetailScreen
 import dev.iamqwert.fonts.ui.fonts.FontsScreen
 import dev.iamqwert.fonts.ui.fonts.FontsViewModel
 import dev.iamqwert.fonts.ui.icons.IconsScreen
 import dev.iamqwert.fonts.ui.icons.IconsViewModel
+import dev.iamqwert.fonts.ui.library.LibraryScreen
+import dev.iamqwert.fonts.ui.library.LibraryViewModel
 import kotlinx.coroutines.launch
 
 @Composable
@@ -67,13 +70,16 @@ fun MainNavigation(
     val scope = rememberCoroutineScope()
 
     val iconsViewModel: IconsViewModel = viewModel(
-        factory = IconsViewModel.Factory(app.iconsRepository, app.bagRepository),
+        factory = IconsViewModel.Factory(app.iconsRepository, app.bagRepository, app.libraryRepository),
     )
     val fontsViewModel: FontsViewModel = viewModel(
-        factory = FontsViewModel.Factory(app.fontsRepository, app.bagRepository, app.preferencesStore),
+        factory = FontsViewModel.Factory(app.fontsRepository, app.bagRepository, app.libraryRepository, app.preferencesStore),
     )
     val bagViewModel: BagViewModel = viewModel(
         factory = BagViewModel.Factory(app.bagRepository, app.typefaceCache),
+    )
+    val libraryViewModel: LibraryViewModel = viewModel(
+        factory = LibraryViewModel.Factory(app.libraryRepository, app.typefaceCache),
     )
 
     val showMessage: (String) -> Unit = { msg ->
@@ -108,6 +114,7 @@ fun MainNavigation(
                                         isDarkTheme = isDarkTheme,
                                         onToggleTheme = onToggleTheme,
                                         onOpenBag = { backStack.add(BagRoute) },
+                                        onOpenLibrary = { backStack.add(LibraryRoute) },
                                         onShowMessage = showMessage,
                                         isWideScreen = isWideScreen,
                                     )
@@ -118,7 +125,10 @@ fun MainNavigation(
                                                 isDarkTheme = isDarkTheme,
                                                 onToggleTheme = onToggleTheme,
                                                 onOpenBag = { backStack.add(BagRoute) },
+                                                onOpenLibrary = { backStack.add(LibraryRoute) },
                                                 onOpenFontDetail = { family -> selectedWideFontFamily = family },
+                                                onOpenCompare = { backStack.add(FontCompareRoute) },
+                                                onShowMessage = showMessage,
                                                 isWideScreen = true,
                                                 modifier = Modifier.weight(1f).fillMaxHeight(),
                                             )
@@ -131,6 +141,7 @@ fun MainNavigation(
                                                     onBack = { selectedWideFontFamily = null },
                                                     onShowMessage = showMessage,
                                                     isEmbeddedPane = true,
+                                                    onOpenCompare = { backStack.add(FontCompareRoute) },
                                                     modifier = Modifier.width(420.dp).fillMaxHeight(),
                                                 )
                                             }
@@ -141,7 +152,10 @@ fun MainNavigation(
                                             isDarkTheme = isDarkTheme,
                                             onToggleTheme = onToggleTheme,
                                             onOpenBag = { backStack.add(BagRoute) },
+                                            onOpenLibrary = { backStack.add(LibraryRoute) },
                                             onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                                            onOpenCompare = { backStack.add(FontCompareRoute) },
+                                            onShowMessage = showMessage,
                                             isWideScreen = false,
                                         )
                                     }
@@ -201,6 +215,29 @@ fun MainNavigation(
                         viewModel = fontsViewModel,
                         onBack = { backStack.removeLastOrNull() },
                         onShowMessage = showMessage,
+                        onOpenCompare = { backStack.add(FontCompareRoute) },
+                    )
+                }
+
+                entry<FontCompareRoute> {
+                    FontCompareScreen(
+                        viewModel = fontsViewModel,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                        onShowMessage = showMessage,
+                    )
+                }
+
+                entry<LibraryRoute> {
+                    LibraryScreen(
+                        viewModel = libraryViewModel,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                        onOpenIcon = { name, style ->
+                            selectedTab = MainTab.ICONS
+                            iconsViewModel.selectIconByName(name, style)
+                            backStack.removeLastOrNull()
+                        },
                     )
                 }
 

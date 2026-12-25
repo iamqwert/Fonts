@@ -112,4 +112,47 @@
     <string name="min_styles_any">Any</string>
     <string name="min_styles_value">≥ %1$d styles</string>
     <string name="filter_axes">Variable axes</string>
+
+    <string name="compare_fonts">Compare</string>
+    <string name="compare_title">Compare fonts</string>
+    <string name="compare_add">Add to compare</string>
+    <string name="compare_remove">Remove from compare</string>
+    <string name="compare_add_font">Add font</string>
+    <string name="compare_start">Compare (%1$d)</string>
+    <string name="compare_max_reached">You can compare up to %1$d fonts at once</string>
+    <string name="compare_need_two">Select at least 2 fonts to compare side by side</string>
+    <string name="compare_empty_title">Compare 2 to 4 fonts side by side</string>
+    <string name="compare_empty_subtitle">Test the same preview text, font size, and weight across multiple typefaces in real time.</string>
+    <string name="compare_quick_presets">Quick presets</string>
+    <string name="compare_layout_side_by_side">Side by side</string>
+    <string name="compare_layout_stacked">Stacked</string>
+    <string name="compare_weight">Weight</string>
+    <string name="compare_closest_weight">%1$d (closest)</string>
+    <string name="compare_specs_title">Specs comparison</string>
+    <string name="compare_spec_category">Category</string>
+    <string name="compare_spec_type">Format</string>
+    <string name="compare_spec_weights">Weight range</string>
+    <string name="compare_spec_italic">Italic</string>
+    <string name="compare_spec_subsets">Subsets</string>
+    <string name="compare_yes">Yes</string>
+    <string name="compare_no">No</string>
+    <string name="compare_add_second_prompt">Add another font to compare</string>
+    <string name="compare_picker_title">Add fonts to compare (%1$d/%2$d)</string>
+    <string name="compare_details">Details</string>
+
+    <string name="library_title">Favorites &amp; history</string>
+    <string name="tab_favorites">Favorites</string>
+    <string name="tab_history">Recent</string>
+    <string name="add_favorite">Add to favorites</string>
+    <string name="remove_favorite">Remove from favorites</string>
+    <string name="favorites_fonts_section">Favorite fonts (%1$d)</string>
+    <string name="favorites_icons_section">Favorite icons (%1$d)</string>
+    <string name="favorites_empty_title">No favorites yet</string>
+    <string name="favorites_empty_subtitle">Tap the heart icon on any font or icon to bookmark it here for quick access.</string>
+    <string name="history_empty_title">No recent views</string>
+    <string name="history_empty_subtitle">Fonts and icons you open will appear here automatically so you can revisit them anytime.</string>
+    <string name="clear_history">Clear history</string>
+    <string name="clear_favorites">Clear favorites</string>
+    <string name="history_type_font">Font</string>
+    <string name="history_type_icon">Icon</string>
 </resources>

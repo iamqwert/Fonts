@@ -28,6 +28,7 @@ import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DarkMode
+import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.ShoppingBag
@@ -69,6 +70,8 @@ fun TopSearchHeader(
     bagCount: Int,
     onOpenBag: () -> Unit,
     modifier: Modifier = Modifier,
+    favoritesCount: Int = 0,
+    onOpenLibrary: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
     val textFieldState = rememberTextFieldState(initialText = query)
@@ -167,20 +170,47 @@ fun TopSearchHeader(
         Row(verticalAlignment = Alignment.CenterVertically) {
             IconButton(
                 onClick = onToggleTheme,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(38.dp),
             ) {
                 val icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode
                 Icon(
                     imageVector = icon,
                     contentDescription = stringResource(R.string.theme_toggle),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    modifier = Modifier.size(22.dp),
+                    modifier = Modifier.size(21.dp),
                 )
+            }
+
+            if (onOpenLibrary != null) {
+                IconButton(
+                    onClick = onOpenLibrary,
+                    modifier = Modifier.size(38.dp),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (favoritesCount > 0) {
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
+                                ) {
+                                    Text(if (favoritesCount > 99) "99+" else favoritesCount.toString())
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Favorite,
+                            contentDescription = stringResource(R.string.library_title),
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(21.dp),
+                        )
+                    }
+                }
             }
 
             IconButton(
                 onClick = onOpenBag,
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(38.dp),
             ) {
                 BadgedBox(
                     badge = {
@@ -198,7 +228,7 @@ fun TopSearchHeader(
                         imageVector = Icons.Rounded.ShoppingBag,
                         contentDescription = stringResource(R.string.selection_bag),
                         tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.size(22.dp),
+                        modifier = Modifier.size(21.dp),
                     )
                 }
             }

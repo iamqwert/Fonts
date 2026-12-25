@@ -6,6 +6,7 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
@@ -22,6 +23,7 @@ class PreferencesStore(private val context: Context) {
         val THEME_MODE = stringPreferencesKey("theme_mode")
         val SELECTION_BAG = stringPreferencesKey("selection_bag_json")
         val PREVIEW_TEXT = stringPreferencesKey("preview_text")
+        val LIBRARY_STATE = stringPreferencesKey("library_state_json")
     }
 
     val themeMode: Flow<ThemeMode> = context.fontsDataStore.data.map { prefs ->
@@ -36,6 +38,11 @@ class PreferencesStore(private val context: Context) {
 
     val previewText: Flow<String> = context.fontsDataStore.data.map { prefs ->
         prefs[Keys.PREVIEW_TEXT].orEmpty()
+    }
+
+    val libraryState: Flow<LibraryState> = context.fontsDataStore.data.map { prefs ->
+        val raw = prefs[Keys.LIBRARY_STATE] ?: return@map LibraryState()
+        runCatching { json.decodeFromString<LibraryState>(raw) }.getOrDefault(LibraryState())
     }
 
     suspend fun setThemeMode(mode: ThemeMode) {
@@ -53,6 +60,12 @@ class PreferencesStore(private val context: Context) {
     suspend fun setPreviewText(text: String) {
         context.fontsDataStore.edit { prefs ->
             prefs[Keys.PREVIEW_TEXT] = text
+        }
+    }
+
+    suspend fun saveLibrary(state: LibraryState) {
+        context.fontsDataStore.edit { prefs ->
+            prefs[Keys.LIBRARY_STATE] = json.encodeToString(state)
         }
     }
 }

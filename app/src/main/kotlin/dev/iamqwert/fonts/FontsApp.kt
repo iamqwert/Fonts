@@ -8,6 +8,7 @@ import dev.iamqwert.fonts.data.remote.GoogleFontsApi
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.FontsRepository
 import dev.iamqwert.fonts.data.repository.IconsRepository
+import dev.iamqwert.fonts.data.repository.LibraryRepository
 
 class FontsApp : Application() {
     lateinit var preferencesStore: PreferencesStore
@@ -24,6 +25,8 @@ class FontsApp : Application() {
         private set
     lateinit var bagRepository: BagRepository
         private set
+    lateinit var libraryRepository: LibraryRepository
+        private set
 
     override fun onCreate() {
         super.onCreate()
@@ -34,5 +37,6 @@ class FontsApp : Application() {
         fontsRepository = FontsRepository(api, metadataCache, typefaceCache)
         iconsRepository = IconsRepository(api, metadataCache, typefaceCache)
         bagRepository = BagRepository(preferencesStore)
+        libraryRepository = LibraryRepository(preferencesStore)
     }
 }

@@ -8,13 +8,16 @@ import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.data.local.PreferencesStore
 import dev.iamqwert.fonts.data.model.AxisRegistryEntry
 import dev.iamqwert.fonts.data.model.BagFontItem
+import dev.iamqwert.fonts.data.model.CompareLayoutMode
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.data.model.FontFilterState
 import dev.iamqwert.fonts.data.model.FontSortOrder
 import dev.iamqwert.fonts.data.model.FontViewMode
+import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.FontsRepository
+import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.FileExporter
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -26,6 +29,12 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+
+data class FontCompareState(
+    val familyNames: List<String> = emptyList(),
+    val weight: Int = 400,
+    val layoutMode: CompareLayoutMode = CompareLayoutMode.SIDE_BY_SIDE,
+)
 
 data class FontsUiState(
     val filter: FontFilterState = FontFilterState(),
@@ -40,27 +49,40 @@ data class FontsUiState(
     val isUsingBaseline: Boolean = true,
     val showFiltersSheet: Boolean = false,
     val bag: SelectionBagState = SelectionBagState(),
+    val library: LibraryState = LibraryState(),
+    val compare: FontCompareState = FontCompareState(),
+    val compareItems: List<FontFamilyItem> = emptyList(),
 )
 
 class FontsViewModel(
     private val fontsRepository: FontsRepository,
     private val bagRepository: BagRepository,
+    private val libraryRepository: LibraryRepository,
     private val preferencesStore: PreferencesStore,
 ) : ViewModel() {
     val typefaceCache: TypefaceCache get() = fontsRepository.typefaceCache
 
     private val filter = MutableStateFlow(FontFilterState())
     private val showFiltersSheet = MutableStateFlow(false)
+    private val compareState = MutableStateFlow(FontCompareState())
     private var previewTextSaveJob: Job? = null
+
+    private val userStateFlow = combine(
+        fontsRepository.isUsingBaseline,
+        showFiltersSheet,
+        bagRepository.bagState,
+        libraryRepository.libraryState,
+    ) { base, sheet, bag, library ->
+        UserQuad(base, sheet, bag, library)
+    }
 
     val uiState: StateFlow<FontsUiState> = combine(
         filter,
         fontsRepository.catalog,
         fontsRepository.isRefreshing,
-        combine(fontsRepository.isUsingBaseline, showFiltersSheet, bagRepository.bagState) { base, sheet, bag ->
-            Triple(base, sheet, bag)
-        },
-    ) { f, catalog, refreshing, (isBaseline, sheet, bag) ->
+        userStateFlow,
+        compareState,
+    ) { f, catalog, refreshing, (isBaseline, sheet, bag, library), compare ->
         val q = f.query.trim().lowercase()
         val filtered = catalog.families.filter { fam ->
             val qOk = q.isEmpty() ||
@@ -127,6 +149,9 @@ class FontsViewModel(
             "tamil",
         )
 
+        val familyByName = catalog.families.associateBy { it.family }
+        val resolvedCompare = compare.familyNames.mapNotNull { familyByName[it] }
+
         FontsUiState(
             filter = f,
             families = sorted,
@@ -140,6 +165,9 @@ class FontsViewModel(
             isUsingBaseline = isBaseline,
             showFiltersSheet = sheet,
             bag = bag,
+            library = library,
+            compare = compare,
+            compareItems = resolvedCompare,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontsUiState())
 
@@ -264,6 +292,66 @@ class FontsViewModel(
     fun findFamily(name: String): FontFamilyItem? =
         fontsRepository.catalog.value.families.firstOrNull { it.family == name }
 
+    fun searchAllFamilies(query: String): List<FontFamilyItem> {
+        val q = query.trim().lowercase()
+        val all = fontsRepository.catalog.value.families
+        val matched = if (q.isEmpty()) {
+            all
+        } else {
+            all.filter { fam ->
+                fam.family.lowercase().contains(q) ||
+                    fam.category.lowercase().contains(q) ||
+                    fam.designers.any { it.lowercase().contains(q) }
+            }
+        }
+        return matched.sortedBy { it.defaultSort }
+    }
+
+    /**
+     * Toggles [familyName] in the comparison list.
+     * Returns `true` if the list was updated, or `false` if already at [MAX_COMPARE_FONTS].
+     */
+    fun toggleCompareFont(familyName: String): Boolean {
+        var changed = true
+        compareState.update { current ->
+            when {
+                current.familyNames.contains(familyName) ->
+                    current.copy(familyNames = current.familyNames - familyName)
+                current.familyNames.size >= MAX_COMPARE_FONTS -> {
+                    changed = false
+                    current
+                }
+                else ->
+                    current.copy(familyNames = current.familyNames + familyName)
+            }
+        }
+        return changed
+    }
+
+    fun removeCompareFont(familyName: String) {
+        compareState.update { it.copy(familyNames = it.familyNames - familyName) }
+    }
+
+    fun clearCompareFonts() {
+        compareState.update { it.copy(familyNames = emptyList()) }
+    }
+
+    fun setCompareFamilies(familyNames: List<String>) {
+        val catalogNames = fontsRepository.catalog.value.families.map { it.family }.toSet()
+        val valid = familyNames.distinct().filter { it in catalogNames }.take(MAX_COMPARE_FONTS)
+        if (valid.isNotEmpty()) {
+            compareState.update { it.copy(familyNames = valid) }
+        }
+    }
+
+    fun setCompareWeight(weight: Int) {
+        compareState.update { it.copy(weight = weight.coerceIn(100, 900)) }
+    }
+
+    fun setCompareLayoutMode(mode: CompareLayoutMode) {
+        compareState.update { it.copy(layoutMode = mode) }
+    }
+
     fun toggleFontInBag(family: FontFamilyItem, axes: Map<String, Float> = emptyMap(), weight: Int = 400) {
         viewModelScope.launch {
             bagRepository.toggleFont(
@@ -275,6 +363,18 @@ class FontsViewModel(
                     isVariable = family.isVariable,
                 ),
             )
+        }
+    }
+
+    fun toggleFavoriteFont(family: FontFamilyItem) {
+        viewModelScope.launch {
+            libraryRepository.toggleFavoriteFont(family)
+        }
+    }
+
+    fun recordFontViewed(family: FontFamilyItem) {
+        viewModelScope.launch {
+            libraryRepository.recordFontViewed(family)
         }
     }
 
@@ -295,14 +395,21 @@ class FontsViewModel(
         return FileExporter.shareBytes(context, fileName, "font/ttf", file.readBytes())
     }
 
+    private data class UserQuad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
     class Factory(
         private val fontsRepository: FontsRepository,
         private val bagRepository: BagRepository,
+        private val libraryRepository: LibraryRepository,
         private val preferencesStore: PreferencesStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return FontsViewModel(fontsRepository, bagRepository, preferencesStore) as T
+            return FontsViewModel(fontsRepository, bagRepository, libraryRepository, preferencesStore) as T
         }
+    }
+
+    companion object {
+        const val MAX_COMPARE_FONTS = 4
     }
 }

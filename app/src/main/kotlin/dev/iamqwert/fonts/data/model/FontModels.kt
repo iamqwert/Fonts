@@ -48,6 +48,16 @@ data class FontFamilyItem(
             .distinct()
             .sorted()
             .ifEmpty { listOf(400) }
+
+    fun weightAxis(): FontAxis? = axes.firstOrNull { it.tag.equals("wght", ignoreCase = true) }
+
+    fun nearestWeight(target: Int): Int =
+        weights.minByOrNull { kotlin.math.abs(it - target) } ?: 400
+}
+
+enum class CompareLayoutMode {
+    SIDE_BY_SIDE,
+    STACKED,
 }
 
 @Serializable

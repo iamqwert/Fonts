@@ -22,12 +22,14 @@ import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.Favorite
+import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.RemoveShoppingCart
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material3.AssistChip
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -89,6 +91,7 @@ fun FontDetailScreen(
     onShowMessage: (String) -> Unit,
     modifier: Modifier = Modifier,
     isEmbeddedPane: Boolean = false,
+    onOpenCompare: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsState()
     val family = remember(familyName, state.families) {
@@ -122,6 +125,12 @@ fun FontDetailScreen(
     }
 
     val inBag = state.bag.containsFont(family.family)
+    val isFavorite = state.library.isFontFavorite(family.family)
+    val inCompare = state.compare.familyNames.contains(family.family)
+
+    LaunchedEffect(family.family) {
+        viewModel.recordFontViewed(family)
+    }
     val axisValues = remember(family.family) {
         mutableStateMapOf<String, Float>().apply {
             family.axes.forEach { put(it.tag, it.defaultValue) }
@@ -157,10 +166,45 @@ fun FontDetailScreen(
             .fillMaxSize()
             .then(if (isEmbeddedPane) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)),
         topBar = {
+            val onToggleCompareClick = {
+                if (!viewModel.toggleCompareFont(family.family)) {
+                    onShowMessage(
+                        context.getString(R.string.compare_max_reached, FontsViewModel.MAX_COMPARE_FONTS),
+                    )
+                }
+            }
+            val onShareClick = {
+                scope.launch {
+                    viewModel.shareFontTtf(context, family, axisValues["wght"]?.roundToInt() ?: 400).onFailure { e ->
+                        onShowMessage(context.getString(R.string.export_failed, e.message ?: ""))
+                    }
+                }
+            }
             if (isEmbeddedPane) {
                 TopAppBar(
                     title = { Text(family.label) },
                     actions = {
+                        IconButton(onClick = onToggleCompareClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                                contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                                tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { onShareClick() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.share),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.toggleFavoriteFont(family) }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite),
+                                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
                         IconButton(onClick = onBack) {
                             Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
                         }
@@ -172,6 +216,29 @@ fun FontDetailScreen(
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = onToggleCompareClick) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                                contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                                tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { onShareClick() }) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.share),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        IconButton(onClick = { viewModel.toggleFavoriteFont(family) }) {
+                            Icon(
+                                imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                                contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite),
+                                tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
                         }
                     },
                     scrollBehavior = scrollBehavior,
@@ -250,18 +317,16 @@ fun FontDetailScreen(
                 }
             }
 
-            AssistChip(
-                onClick = {
-                    scope.launch {
-                        viewModel.shareFontTtf(context, family, axisValues["wght"]?.roundToInt() ?: 400).onFailure { e ->
-                            onShowMessage(context.getString(R.string.export_failed, e.message ?: ""))
-                        }
-                    }
-                },
-                label = { Text(stringResource(R.string.share)) },
-                leadingIcon = { Icon(Icons.Rounded.Share, null, Modifier.size(18.dp)) },
-                shape = CircleShape,
-            )
+            if (state.compare.familyNames.size >= 2) {
+                TextButton(
+                    onClick = onOpenCompare,
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                ) {
+                    Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(16.dp))
+                    Spacer(Modifier.size(6.dp))
+                    Text(stringResource(R.string.compare_start, state.compare.familyNames.size))
+                }
+            }
 
             // Interactive Specimen Tester
             Surface(

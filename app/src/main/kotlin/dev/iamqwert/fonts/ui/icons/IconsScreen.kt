@@ -23,7 +23,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
@@ -99,6 +99,7 @@ fun IconsScreen(
     isDarkTheme: Boolean,
     onToggleTheme: () -> Unit,
     onOpenBag: () -> Unit,
+    onOpenLibrary: () -> Unit,
     onShowMessage: (String) -> Unit,
     isWideScreen: Boolean,
     modifier: Modifier = Modifier,
@@ -117,40 +118,51 @@ fun IconsScreen(
     val selected = state.selectedIcon
 
     Row(modifier = modifier.fillMaxSize()) {
-    PullToRefreshBox(
-        isRefreshing = state.isRefreshing,
-        onRefresh = { viewModel.refresh() },
-        modifier = Modifier.weight(1f).fillMaxHeight(),
-    ) {
-        LazyVerticalGrid(
-            columns = if (state.filter.viewMode == IconViewMode.LIST) {
-                GridCells.Fixed(if (isWideScreen) 2 else 1)
-            } else {
-                GridCells.Adaptive(minSize = minCellSize)
-            },
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(
-                start = 12.dp,
-                end = 12.dp,
-                top = with(LocalDensity.current) { WindowInsets.statusBars.getTop(this).toDp() },
-                bottom = bottomClearance,
-            ),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    Column(modifier = Modifier.weight(1f).fillMaxHeight()) {
+        // Pinned top search bar
+        Surface(
+            color = MaterialTheme.colorScheme.background,
+            modifier = Modifier.fillMaxWidth(),
         ) {
-            // Top search bar
-            item(span = { GridItemSpan(maxLineSpan) }, key = "header") {
-                TopSearchHeader(
-                    query = state.filter.query,
-                    onQueryChange = viewModel::setQuery,
-                    placeholder = stringResource(R.string.search_icons),
-                    isDarkTheme = isDarkTheme,
-                    onToggleTheme = onToggleTheme,
-                    bagCount = state.bag.totalCount,
-                    onOpenBag = onOpenBag,
-                    modifier = Modifier.padding(horizontal = 4.dp),
-                )
-            }
+            TopSearchHeader(
+                query = state.filter.query,
+                onQueryChange = viewModel::setQuery,
+                placeholder = stringResource(R.string.search_icons),
+                isDarkTheme = isDarkTheme,
+                onToggleTheme = onToggleTheme,
+                bagCount = state.bag.totalCount,
+                onOpenBag = onOpenBag,
+                favoritesCount = state.library.totalFavorites,
+                onOpenLibrary = onOpenLibrary,
+                modifier = Modifier
+                    .statusBarsPadding()
+                    .padding(horizontal = 4.dp),
+            )
+        }
+
+        PullToRefreshBox(
+            isRefreshing = state.isRefreshing,
+            onRefresh = { viewModel.refresh() },
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth(),
+        ) {
+            LazyVerticalGrid(
+                columns = if (state.filter.viewMode == IconViewMode.LIST) {
+                    GridCells.Fixed(if (isWideScreen) 2 else 1)
+                } else {
+                    GridCells.Adaptive(minSize = minCellSize)
+                },
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(
+                    start = 12.dp,
+                    end = 12.dp,
+                    top = 4.dp,
+                    bottom = bottomClearance,
+                ),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
 
             // M3 Expressive Connected Toggle Group: 3 styles for Material Symbols, 5 scrollable styles for Material Icons
             item(span = { GridItemSpan(maxLineSpan) }, key = "style_tabs") {
@@ -531,6 +543,7 @@ fun IconsScreen(
                             typefaceCache = viewModel.typefaceCache,
                             onClick = { viewModel.selectIcon(icon) },
                         )
+                        }
                     }
                 }
             }
@@ -552,6 +565,7 @@ fun IconsScreen(
                     svg = state.selectedIconSvg,
                     isLoadingSvg = state.isLoadingSvg,
                     inBag = state.bag.containsIcon(selected.name, state.filter.style),
+                    isFavorite = state.library.isIconFavorite(selected.name, state.filter.style),
                     typefaceCache = viewModel.typefaceCache,
                     onAxesChange = { newAxes -> viewModel.updateAxes(newAxes) },
                     onAxesFinished = { viewModel.refreshSelectedSvg() },
@@ -560,6 +574,7 @@ fun IconsScreen(
                         viewModel.refreshSelectedSvg()
                     },
                     onToggleBag = { viewModel.toggleIconInBag(selected) },
+                    onToggleFavorite = { viewModel.toggleFavoriteIcon(selected) },
                     onExportSvg = { ctx -> viewModel.exportSvg(ctx, selected) },
                     onExportPng = { ctx, sizePx, tintColor -> viewModel.exportPng(ctx, selected, sizePx, tintColor) },
                     onExportXml = { ctx -> viewModel.exportVectorXml(ctx, selected) },
@@ -582,6 +597,7 @@ fun IconsScreen(
             svg = state.selectedIconSvg,
             isLoadingSvg = state.isLoadingSvg,
             inBag = state.bag.containsIcon(selected.name, state.filter.style),
+            isFavorite = state.library.isIconFavorite(selected.name, state.filter.style),
             typefaceCache = viewModel.typefaceCache,
             onAxesChange = { newAxes ->
                 viewModel.updateAxes(newAxes)
@@ -592,6 +608,7 @@ fun IconsScreen(
                 viewModel.refreshSelectedSvg()
             },
             onToggleBag = { viewModel.toggleIconInBag(selected) },
+            onToggleFavorite = { viewModel.toggleFavoriteIcon(selected) },
             onExportSvg = { ctx -> viewModel.exportSvg(ctx, selected) },
             onExportPng = { ctx, sizePx, tintColor -> viewModel.exportPng(ctx, selected, sizePx, tintColor) },
             onExportXml = { ctx -> viewModel.exportVectorXml(ctx, selected) },

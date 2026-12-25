@@ -12,12 +12,14 @@ import dev.iamqwert.fonts.data.model.IconFilterState
 import dev.iamqwert.fonts.data.model.IconSet
 import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconViewMode
+import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolIconItem
 import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.IconsRepository
+import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -41,11 +43,13 @@ data class IconsUiState(
     val isLoadingSvg: Boolean = false,
     val showAxesPanel: Boolean = false,
     val bag: SelectionBagState = SelectionBagState(),
+    val library: LibraryState = LibraryState(),
 )
 
 class IconsViewModel(
     private val iconsRepository: IconsRepository,
     private val bagRepository: BagRepository,
+    private val libraryRepository: LibraryRepository,
 ) : ViewModel() {
     val typefaceCache: TypefaceCache get() = iconsRepository.typefaceCache
 
@@ -69,10 +73,10 @@ class IconsViewModel(
         catalogFlow,
         selectedIcon,
         selectedIconSvg,
-        combine(isLoadingSvg, showAxesPanel, bagRepository.bagState) { loading, axesOpen, bag ->
-            Triple(loading, axesOpen, bag)
+        combine(isLoadingSvg, showAxesPanel, bagRepository.bagState, libraryRepository.libraryState) { loading, axesOpen, bag, library ->
+            Quad(loading, axesOpen, bag, library)
         },
-    ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag) ->
+    ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag, library) ->
         val q = f.query.trim().lowercase()
         val filtered = catalog.icons.filter { icon ->
             val setOk = when (f.iconSet) {
@@ -104,6 +108,7 @@ class IconsViewModel(
             isLoadingSvg = loadingSvg,
             showAxesPanel = axesOpen,
             bag = bag,
+            library = library,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IconsUiState())
 
@@ -182,7 +187,19 @@ class IconsViewModel(
         selectedIcon.value = icon
         selectedIconSvg.value = null
         if (icon != null) {
-            fetchSvgFor(icon, filter.value.style, filter.value.axes)
+            val currentStyle = filter.value.style
+            fetchSvgFor(icon, currentStyle, filter.value.axes)
+            viewModelScope.launch {
+                libraryRepository.recordIconViewed(icon, currentStyle)
+            }
+        }
+    }
+
+    fun selectIconByName(name: String, style: SymbolStyle) {
+        setStyle(style)
+        val found = iconsRepository.catalog.value.icons.firstOrNull { it.name == name }
+        if (found != null) {
+            selectIcon(found)
         }
     }
 
@@ -213,6 +230,13 @@ class IconsViewModel(
                     axes = f.axes,
                 ),
             )
+        }
+    }
+
+    fun toggleFavoriteIcon(icon: SymbolIconItem) {
+        val currentStyle = filter.value.style
+        viewModelScope.launch {
+            libraryRepository.toggleFavoriteIcon(icon, currentStyle)
         }
     }
 
@@ -272,10 +296,11 @@ class IconsViewModel(
     class Factory(
         private val iconsRepository: IconsRepository,
         private val bagRepository: BagRepository,
+        private val libraryRepository: LibraryRepository,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return IconsViewModel(iconsRepository, bagRepository) as T
+            return IconsViewModel(iconsRepository, bagRepository, libraryRepository) as T
         }
     }
 }
