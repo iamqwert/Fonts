@@ -32,6 +32,8 @@ data class FontsUiState(
     val families: List<FontFamilyItem> = emptyList(),
     val totalCount: Int = 0,
     val availableCategories: List<String> = emptyList(),
+    val availableStrokes: List<String> = emptyList(),
+    val availableAxes: List<AxisRegistryEntry> = emptyList(),
     val availableSubsets: List<String> = emptyList(),
     val axisRegistry: Map<String, AxisRegistryEntry> = emptyMap(),
     val isRefreshing: Boolean = false,
@@ -66,9 +68,16 @@ class FontsViewModel(
                 fam.designers.any { it.lowercase().contains(q) } ||
                 fam.category.lowercase().contains(q)
             val catOk = f.selectedCategories.isEmpty() || f.selectedCategories.contains(fam.category)
+            val strokeOk = f.selectedStrokes.isEmpty() || f.selectedStrokes.contains(fam.stroke)
+            val axesOk = f.selectedAxes.isEmpty() || f.selectedAxes.all { tag ->
+                fam.axes.any { it.tag.equals(tag, ignoreCase = true) }
+            }
             val subOk = f.selectedSubset == null || fam.subsets.contains(f.selectedSubset)
             val varOk = !f.variableOnly || fam.isVariable
-            qOk && catOk && subOk && varOk
+            val italicOk = !f.hasItalicOnly || fam.hasItalic
+            val notoOk = !f.notoOnly || fam.isNoto
+            val stylesOk = f.minStyles <= 1 || fam.variants.size >= f.minStyles
+            qOk && catOk && strokeOk && axesOk && subOk && varOk && italicOk && notoOk && stylesOk
         }
 
         val sorted = when (f.sortOrder) {
@@ -79,6 +88,27 @@ class FontsViewModel(
         }
 
         val categories = catalog.families.map { it.category }.distinct().sorted()
+        val strokes = catalog.families.map { it.stroke }.filter { it.isNotBlank() }.distinct().sorted()
+            .ifEmpty { listOf("Sans Serif", "Serif", "Slab Serif") }
+
+        val registryMap = catalog.axisRegistry.associateBy { it.tag }
+        val axisFrequency = catalog.families
+            .flatMap { it.axes }
+            .groupingBy { it.tag }
+            .eachCount()
+        val topAxes = axisFrequency.entries
+            .sortedByDescending { it.value }
+            .take(12)
+            .map { (tag, _) ->
+                registryMap[tag] ?: AxisRegistryEntry(
+                    tag = tag,
+                    displayName = tag,
+                    min = 0f,
+                    max = 100f,
+                    defaultValue = 0f,
+                )
+            }
+
         val subsets = listOf(
             "latin",
             "latin-ext",
@@ -93,6 +123,8 @@ class FontsViewModel(
             "devanagari",
             "thai",
             "vietnamese",
+            "bengali",
+            "tamil",
         )
 
         FontsUiState(
@@ -100,8 +132,10 @@ class FontsViewModel(
             families = sorted,
             totalCount = catalog.families.size,
             availableCategories = categories,
+            availableStrokes = strokes,
+            availableAxes = topAxes,
             availableSubsets = subsets,
-            axisRegistry = catalog.axisRegistry.associateBy { it.tag },
+            axisRegistry = registryMap,
             isRefreshing = refreshing,
             isUsingBaseline = isBaseline,
             showFiltersSheet = sheet,
@@ -155,12 +189,46 @@ class FontsViewModel(
         }
     }
 
+    fun toggleStroke(stroke: String) {
+        filter.update { state ->
+            val next = if (state.selectedStrokes.contains(stroke)) {
+                state.selectedStrokes - stroke
+            } else {
+                state.selectedStrokes + stroke
+            }
+            state.copy(selectedStrokes = next)
+        }
+    }
+
+    fun toggleAxis(tag: String) {
+        filter.update { state ->
+            val next = if (state.selectedAxes.contains(tag)) {
+                state.selectedAxes - tag
+            } else {
+                state.selectedAxes + tag
+            }
+            state.copy(selectedAxes = next)
+        }
+    }
+
     fun setSubset(subset: String?) {
         filter.update { it.copy(selectedSubset = if (it.selectedSubset == subset) null else subset) }
     }
 
     fun setVariableOnly(enabled: Boolean) {
         filter.update { it.copy(variableOnly = enabled) }
+    }
+
+    fun setHasItalicOnly(enabled: Boolean) {
+        filter.update { it.copy(hasItalicOnly = enabled) }
+    }
+
+    fun setNotoOnly(enabled: Boolean) {
+        filter.update { it.copy(notoOnly = enabled) }
+    }
+
+    fun setMinStyles(minStyles: Int) {
+        filter.update { it.copy(minStyles = minStyles.coerceIn(1, 18)) }
     }
 
     fun setSortOrder(order: FontSortOrder) {
@@ -176,8 +244,13 @@ class FontsViewModel(
             it.copy(
                 query = "",
                 selectedCategories = emptySet(),
+                selectedStrokes = emptySet(),
+                selectedAxes = emptySet(),
                 selectedSubset = null,
                 variableOnly = false,
+                hasItalicOnly = false,
+                notoOnly = false,
+                minStyles = 1,
             )
         }
     }

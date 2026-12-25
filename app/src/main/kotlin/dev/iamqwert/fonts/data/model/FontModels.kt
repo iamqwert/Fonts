@@ -73,10 +73,25 @@ enum class FontViewMode {
 data class FontFilterState(
     val query: String = "",
     val selectedCategories: Set<String> = emptySet(),
+    val selectedStrokes: Set<String> = emptySet(),
+    val selectedAxes: Set<String> = emptySet(),
     val selectedSubset: String? = null,
     val variableOnly: Boolean = false,
+    val hasItalicOnly: Boolean = false,
+    val notoOnly: Boolean = false,
+    val minStyles: Int = 1,
     val sortOrder: FontSortOrder = FontSortOrder.TRENDING,
     val viewMode: FontViewMode = FontViewMode.PREVIEW,
     val previewText: String = "",
     val previewSizeSp: Float = 28f,
-)
+) {
+    val activeFilterCount: Int
+        get() = selectedCategories.size +
+            selectedStrokes.size +
+            selectedAxes.size +
+            (if (selectedSubset != null) 1 else 0) +
+            (if (variableOnly) 1 else 0) +
+            (if (hasItalicOnly) 1 else 0) +
+            (if (notoOnly) 1 else 0) +
+            (if (minStyles > 1) 1 else 0)
+}

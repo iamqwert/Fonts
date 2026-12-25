@@ -108,9 +108,10 @@ app/src/test/kotlin/dev/iamqwert/fonts/
    - `Slider` 使用 `ExpressiveSlider`（内部使用 `rememberSliderState(value, steps, trackRange = valueRange)`，**参数名是 `trackRange` 不是 `valueRange`**）。
    - `ModalBottomSheet` 状态使用 `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))`。
    - `TopSearchHeader`、`FontsScreen`（自定义预览文案）与 `FontDetailScreen`（样张输入）均已迁移至 `TextFieldState` 重载，并接入 `ClearFocusOnImeDismissEffect`（IME 收起自动失焦，避免切回前台误弹键盘）；`FontsViewModel` 已与 `PreferencesStore.previewText` 双向持久化绑定（250ms 防抖保存）。
-   - `IconsScreen` 支持 **Material Symbols / Material Icons** 风格集切换与 **最受欢迎 / 名称** 排序（基于 `unsupported_families` 解析）；可变轴面板单段顺滑折叠，轴标签统一使用 `bodyMedium`。
+   - `IconsScreen` 顶部采用去胶囊化 M3 Expressive 层级布局：顶部 **M3E Connected Toggle Group** 风格切换（Material Symbols 3 项：`Outlined / Rounded / Sharp`；Material Icons 5 项可横滑：`Outlined / Filled / Rounded / Sharp / Two tone`）→ 无描边圆角分类条（`10.dp`）→ 紧凑工具与计数行（`Material Symbols / Material Icons ▾` 下拉 + 数量 + 排序菜单 + 可变轴开关 + 网格密度循环切换）。切换至 Material Icons 时真实下载并渲染 `google/material-design-icons/master/font/` 的 5 个官方静态 `.ttf/.otf` 字体，自动隐藏可变轴，并按版本拉取对应 `fonts.gstatic.com` 静态 SVG（`CodeGenerators` 自动跳过 `fill="none"` 占位路径并保留 `Two tone` 的 `fillAlpha`）。
+   - `FontsScreen` 的 `FontFiltersSheet` 已补齐完整筛选能力：4 项 M3E Connected Toggle Group 排序、字体特性卡片（仅可变字体 / 包含斜体 / **仅 Noto 全球多语种** / 最少样式数 `1..18` 滑块）、分类、笔画特征（`Decorative stroke`）、前 12 个常用可变轴筛选、以及可读语言与文字系统名称，顶部实时展示命中数并同步 `activeFilterCount` 角标。
    - 宽屏（`>= 600.dp`）支持双栏布局：`IconsScreen` 右侧嵌入 `380.dp` `IconDetailContent` 侧栏，`Navigation` + `FontDetailScreen(isEmbeddedPane = true)` 右侧嵌入 `420.dp` 字体详情侧栏；窄屏保持 `ModalBottomSheet` / Navigation 3 路由入栈。
-   - `IconDetailContent` 支持自定义 PNG 导出尺寸（`256 / 512 / 1024px`）与 6 组色板（黑/白/主题主色/品牌蓝红绿），预览与导出着色联动。
+   - `IconDetailContent` 支持自定义 PNG 导出尺寸（`256 / 512 / 1024px`）与 6 组色板（黑/白/主题主色/品牌蓝红绿），预览与导出着色联动；静态 Material Icons 详情页自动隐藏可变轴面板。
    - `FontDetailScreen` 样张 `lineHeight` 为 `specimenSizeSp * 1.38f`，避免手写/花体字体上下指南线重叠。
    - `TopSearchHeader` 的主题切换图标接收解析后的 `isDarkTheme: Boolean`（而非 `ThemeMode`），右侧图标采用紧凑 M3 排版。
 3. **R8 与 JDK 27 静音配置**：
@@ -124,42 +125,33 @@ app/src/test/kotlin/dev/iamqwert/fonts/
 - Android SDK：`C:\Users\Shaw\AppData\Local\Android\Sdk`（已装 `android-35 / 36 / 37.0 / 37.2`、`build-tools 36.0.0 / 37.0.0`）
 - `android` CLI：可用（`C:\Users\Shaw\AppData\Local\Android\Sdk\cmdline-tools\latest\bin\android.exe`）
 - Java：系统默认 JDK `27.0.1.1`，Android Studio JBR `25.0.4.1`（Gradle 通过 foojay 自动解析 `jvmToolchain(17)`）
+- 协作约定：由开发者在本地执行 Gradle 编译、单测与真机装机，并将警告/错误反馈给 Agent 修复。
 
 常用命令：
 
 ```powershell
-# 构建 Debug APK 并运行单元测试（零 Kotlin/AGP/Gradle 警告）
-.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon --warning-mode=summary
-
-# Release 构建（已开启 R8 isMinifyEnabled = true）
-.\gradlew.bat assembleRelease --no-daemon
+# 构建 Debug/Release APK 并运行单元测试（零 Kotlin/AGP/Gradle 警告）
+.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --no-daemon --warning-mode=summary
 
 # 安装并启动到已连接设备
 android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.iamqwert.fonts.MainActivity"
-
-# 强杀重开 & 截图（注意：本机测试真机分辨率为 1200x2608）
-adb shell am force-stop dev.iamqwert.fonts
-adb shell am start -n dev.iamqwert.fonts/.MainActivity
-android screen capture -o .\screen.png
 ```
 
 ## 6. 当前状态与验证结果
 
-- **版本控制**：已初始化本地 Git 仓库（`main` 分支），基线提交 `81b16b0`（`chore: initial MVP baseline`），随后合入 P1 体验与宽屏双栏提交。
-- **编译、R8 与警告**：`.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --no-daemon --warning-mode=summary` **通过**，0 条 Kotlin/AGP/Gradle/R8 警告，且 JDK 27 的 `native-platform` 原生访问警告已完全消除。
-- **单元测试**：`CodeGeneratorsTest` 全部通过。
-- **真机验证**：已在 1200×2608 无线 ADB 真机验证核心浏览链路（`Icons` 首页、`IconDetailSheet`、`Fonts` 列表、`FontDetailScreen` 无崩溃日志）。
-- **产物**：`app/build/outputs/apk/debug/app-debug.apk` 与 R8 压缩后的 `app/build/outputs/apk/release/app-release-unsigned.apk`。
+- **版本控制**：本地 Git 仓库 `main` 分支，已完成 MVP 基线、P1 体验与宽屏双栏、Release 签名回退、自定义预览字体修复、`brand_family` 谷歌四色图标、Icons 顶部 M3E 重构、Material Icons 5 变体真字体渲染与 Fonts 完整 Filters 面板（含 Noto 专题筛选）。
+- **编译、R8 与警告**：`.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --no-daemon --warning-mode=summary` **通过**，0 条 Kotlin/AGP/Gradle/R8 警告。
+- **单元测试**：`CodeGeneratorsTest` 全部通过（含 `Two tone` `fill="none"` 过滤与 `fillAlpha` 保留用例）。
+- **真机验证**：已完成核心页面、Icons 5 变体真渲染与 Fonts 完整筛选面板的真机验收。
 
 ## 7. 已知限制与推荐后续工作
 
 ### 已知限制
 - 导出文件目前走 `MediaStore.Downloads`（免权限）+ `FileProvider` 系统分享；未接入自定义目录的 SAF `CreateDocument` 选择器。
-- `BagScreen` 的空态/非空态及端到端导出（真实写入 Downloads 并打开分享面板）尚未在真机中逐一完成回归验收。
-- `android layout` 在当前真机上曾出现 instrumentation server 通信错误，UI 核验主要依赖 `android screen capture` + 人工坐标点击。
 - Release 构建默认读取项目根目录 `keystore.properties`（已加入 `.gitignore`）进行正式签名；缺失时自动回退至 `debug` 签名，可直接产出可安装的 `app-release.apk` 做真机 R8 回归。
 
-### 推荐下一步（按优先级）
-1. **真机端到端验收**：在真机测试 `Selection Bag` 增删与汇总代码复制、`Fonts` 筛选弹窗、预览文本持久化重进恢复、宽屏/横屏双栏详情、以及自定义尺寸/颜色 PNG 与 SVG/XML/TTF 写入 Downloads。
-2. **Release 真机回归**：安装已签名的 `app-release.apk` 核验 R8 混淆下的 JSON 序列化、Navigation 3 路由恢复与导出；正式发版前再补充 `keystore.properties`。
-3. **P2 扩展模块（原始 PWA 对齐）**：按需补齐 `Noto` 字体专题筛选、`Knowledge` 排版文章、`FAQ`、多字体并排对比视图与收藏历史。
+### 推荐下一步（P2 剩余模块）
+1. **多字体并排对比视图**：支持选择 2~4 款候选字体，使用同一段预览文本、字号与字重实时并排对比。
+2. **收藏与浏览历史**：DataStore 本地持久化收藏字体/图标与最近浏览记录，支持快速回访。
+3. **Knowledge 排版知识 / FAQ**：对齐 Google Fonts 官网板块，提供原生阅读体验。
+4. **Release 正式发版前验收**：端到端验证 `Selection Bag` 批量导出、Downloads 写入与分享，以及正式 `keystore.properties` 签名。

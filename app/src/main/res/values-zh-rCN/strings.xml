@@ -104,4 +104,12 @@
     <string name="icon_set_icons">Material Icons</string>
     <string name="icon_sort_popular">最受欢迎</string>
     <string name="icon_sort_name">按名称</string>
+    <string name="decorative_stroke">笔画特征</string>
+    <string name="font_properties">字体特性</string>
+    <string name="italic_only">包含斜体</string>
+    <string name="noto_only">仅 Noto 全球多语种</string>
+    <string name="min_styles">最少样式数</string>
+    <string name="min_styles_any">不限</string>
+    <string name="min_styles_value">≥ %1$d 种样式</string>
+    <string name="filter_axes">包含可变轴</string>
 </resources>

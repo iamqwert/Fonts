@@ -104,4 +104,12 @@
     <string name="icon_set_icons">Material Icons</string>
     <string name="icon_sort_popular">Most popular</string>
     <string name="icon_sort_name">Name</string>
+    <string name="decorative_stroke">Decorative stroke</string>
+    <string name="font_properties">Properties</string>
+    <string name="italic_only">Has italic</string>
+    <string name="noto_only">Noto collection</string>
+    <string name="min_styles">Number of styles</string>
+    <string name="min_styles_any">Any</string>
+    <string name="min_styles_value">≥ %1$d styles</string>
+    <string name="filter_axes">Variable axes</string>
 </resources>
