@@ -17,5 +17,8 @@ app/build/
 .cxx/
 *.apk
 *.aab
+*.jks
+*.keystore
+keystore.properties
 screen*.png
 Microsoft/

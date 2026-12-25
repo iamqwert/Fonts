@@ -1,8 +1,21 @@
+import java.util.Properties
+
 plugins {
   alias(libs.plugins.android.application)
   alias(libs.plugins.compose.compiler)
   alias(libs.plugins.kotlin.serialization)
 }
+
+val keystorePropsFile = rootProject.file("keystore.properties")
+val keystoreProps = Properties().apply {
+  if (keystorePropsFile.isFile) {
+    keystorePropsFile.inputStream().use { load(it) }
+  }
+}
+val releaseStoreFile = keystoreProps.getProperty("storeFile")
+  ?.takeIf { it.isNotBlank() }
+  ?.let { rootProject.file(it) }
+  ?.takeIf { it.isFile }
 
 android {
   namespace = "dev.iamqwert.fonts"
@@ -19,9 +32,21 @@ android {
     versionName = "1.0.0"
   }
 
+  signingConfigs {
+    if (releaseStoreFile != null) {
+      create("release") {
+        storeFile = releaseStoreFile
+        storePassword = keystoreProps.getProperty("storePassword")
+        keyAlias = keystoreProps.getProperty("keyAlias")
+        keyPassword = keystoreProps.getProperty("keyPassword")
+      }
+    }
+  }
+
   buildTypes {
     release {
       isMinifyEnabled = true
+      signingConfig = signingConfigs.findByName("release") ?: signingConfigs.getByName("debug")
       proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
     }
   }

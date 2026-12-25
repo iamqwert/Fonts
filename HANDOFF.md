@@ -156,9 +156,9 @@ android screen capture -o .\screen.png
 - 导出文件目前走 `MediaStore.Downloads`（免权限）+ `FileProvider` 系统分享；未接入自定义目录的 SAF `CreateDocument` 选择器。
 - `BagScreen` 的空态/非空态及端到端导出（真实写入 Downloads 并打开分享面板）尚未在真机中逐一完成回归验收。
 - `android layout` 在当前真机上曾出现 instrumentation server 通信错误，UI 核验主要依赖 `android screen capture` + 人工坐标点击。
-- Release 签名配置（`signingConfig`）尚未配置；若要发布正式包需补充 keystore 并在 Release 包上实测运行。
+- Release 构建默认读取项目根目录 `keystore.properties`（已加入 `.gitignore`）进行正式签名；缺失时自动回退至 `debug` 签名，可直接产出可安装的 `app-release.apk` 做真机 R8 回归。
 
 ### 推荐下一步（按优先级）
 1. **真机端到端验收**：在真机测试 `Selection Bag` 增删与汇总代码复制、`Fonts` 筛选弹窗、预览文本持久化重进恢复、宽屏/横屏双栏详情、以及自定义尺寸/颜色 PNG 与 SVG/XML/TTF 写入 Downloads。
-2. **Release 签名与真机回归**：补充 `signingConfig` 并在真机实测 R8 混淆后的 `release` 包（核验 JSON 序列化、Navigation 3 路由恢复与导出）。
+2. **Release 真机回归**：安装已签名的 `app-release.apk` 核验 R8 混淆下的 JSON 序列化、Navigation 3 路由恢复与导出；正式发版前再补充 `keystore.properties`。
 3. **P2 扩展模块（原始 PWA 对齐）**：按需补齐 `Noto` 字体专题筛选、`Knowledge` 排版文章、`FAQ`、多字体并排对比视图与收藏历史。
