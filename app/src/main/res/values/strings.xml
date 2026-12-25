@@ -155,4 +155,13 @@
     <string name="clear_favorites">Clear favorites</string>
     <string name="history_type_font">Font</string>
     <string name="history_type_icon">Icon</string>
+
+    <string name="tab_knowledge">Knowledge</string>
+    <string name="search_knowledge">Search guides, terms &amp; FAQ</string>
+    <string name="knowledge_tab_guides">Guides</string>
+    <string name="knowledge_tab_glossary">Glossary</string>
+    <string name="knowledge_tab_faq">FAQ</string>
+    <string name="knowledge_read_time">%1$d min read</string>
+    <string name="knowledge_key_takeaways">Key takeaways</string>
+    <string name="knowledge_open_official">Open Google Fonts Knowledge</string>
 </resources>

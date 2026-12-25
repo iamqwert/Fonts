@@ -19,8 +19,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Icon
@@ -44,6 +46,7 @@ import dev.iamqwert.fonts.R
 enum class MainTab {
     ICONS,
     FONTS,
+    KNOWLEDGE,
 }
 
 @Composable
@@ -96,6 +99,18 @@ fun FloatingNavBar(
                         }
                     },
                 )
+                FloatingTabPill(
+                    selected = selectedTab == MainTab.KNOWLEDGE,
+                    label = stringResource(R.string.tab_knowledge),
+                    selectedIcon = Icons.Rounded.AutoStories,
+                    unselectedIcon = Icons.Outlined.AutoStories,
+                    onClick = {
+                        if (selectedTab != MainTab.KNOWLEDGE) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onSelectTab(MainTab.KNOWLEDGE)
+                        }
+                    },
+                )
             }
         }
     }
@@ -120,7 +135,7 @@ private fun FloatingTabPill(
         label = "tabFg",
     )
     val hPad by animateDpAsState(
-        targetValue = if (selected) 24.dp else 20.dp,
+        targetValue = if (selected) 18.dp else 14.dp,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "tabPad",
     )

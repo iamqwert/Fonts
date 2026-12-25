@@ -173,7 +173,7 @@ fun FontDetailScreen(
                     )
                 }
             }
-            val onShareClick = {
+            val onShareClick: () -> Unit = {
                 scope.launch {
                     viewModel.shareFontTtf(context, family, axisValues["wght"]?.roundToInt() ?: 400).onFailure { e ->
                         onShowMessage(context.getString(R.string.export_failed, e.message ?: ""))
@@ -191,7 +191,7 @@ fun FontDetailScreen(
                                 tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { onShareClick() }) {
+                        IconButton(onClick = onShareClick) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share),
@@ -226,7 +226,7 @@ fun FontDetailScreen(
                                 tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
                         }
-                        IconButton(onClick = { onShareClick() }) {
+                        IconButton(onClick = onShareClick) {
                             Icon(
                                 imageVector = Icons.Rounded.Share,
                                 contentDescription = stringResource(R.string.share),

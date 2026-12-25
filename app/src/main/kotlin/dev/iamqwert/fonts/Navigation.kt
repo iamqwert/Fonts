@@ -15,8 +15,10 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.AutoStories
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.TextFields
+import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material3.Icon
@@ -28,6 +30,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -54,6 +57,7 @@ import dev.iamqwert.fonts.ui.fonts.FontsScreen
 import dev.iamqwert.fonts.ui.fonts.FontsViewModel
 import dev.iamqwert.fonts.ui.icons.IconsScreen
 import dev.iamqwert.fonts.ui.icons.IconsViewModel
+import dev.iamqwert.fonts.ui.knowledge.KnowledgeScreen
 import dev.iamqwert.fonts.ui.library.LibraryScreen
 import dev.iamqwert.fonts.ui.library.LibraryViewModel
 import kotlinx.coroutines.launch
@@ -159,6 +163,19 @@ fun MainNavigation(
                                             isWideScreen = false,
                                         )
                                     }
+                                    MainTab.KNOWLEDGE -> {
+                                        val bagState by bagViewModel.bagState.collectAsState()
+                                        val libState by libraryViewModel.state.collectAsState()
+                                        KnowledgeScreen(
+                                            isDarkTheme = isDarkTheme,
+                                            onToggleTheme = onToggleTheme,
+                                            bagCount = bagState.totalCount,
+                                            favoritesCount = libState.totalFavorites,
+                                            onOpenBag = { backStack.add(BagRoute) },
+                                            onOpenLibrary = { backStack.add(LibraryRoute) },
+                                            isWideScreen = isWideScreen,
+                                        )
+                                    }
                                 }
                             }
                         }
@@ -191,6 +208,17 @@ fun MainNavigation(
                                             )
                                         },
                                         label = { Text(stringResource(R.string.tab_fonts)) },
+                                    )
+                                    NavigationRailItem(
+                                        selected = selectedTab == MainTab.KNOWLEDGE,
+                                        onClick = { selectedTab = MainTab.KNOWLEDGE },
+                                        icon = {
+                                            Icon(
+                                                if (selectedTab == MainTab.KNOWLEDGE) Icons.Rounded.AutoStories else Icons.Outlined.AutoStories,
+                                                contentDescription = stringResource(R.string.tab_knowledge),
+                                            )
+                                        },
+                                        label = { Text(stringResource(R.string.tab_knowledge)) },
                                     )
                                     Spacer(Modifier.weight(1f))
                                 }

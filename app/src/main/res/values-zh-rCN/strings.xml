@@ -155,4 +155,13 @@
     <string name="clear_favorites">清空收藏</string>
     <string name="history_type_font">字体</string>
     <string name="history_type_icon">图标</string>
+
+    <string name="tab_knowledge">知识</string>
+    <string name="search_knowledge">搜索排版指南、术语与 FAQ</string>
+    <string name="knowledge_tab_guides">排版指南</string>
+    <string name="knowledge_tab_glossary">术语表</string>
+    <string name="knowledge_tab_faq">常见问题</string>
+    <string name="knowledge_read_time">约 %1$d 分钟阅读</string>
+    <string name="knowledge_key_takeaways">核心要点</string>
+    <string name="knowledge_open_official">访问 Google Fonts Knowledge 官网</string>
 </resources>

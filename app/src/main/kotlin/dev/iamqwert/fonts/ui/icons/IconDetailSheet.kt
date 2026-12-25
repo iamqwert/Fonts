@@ -45,6 +45,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -113,35 +115,52 @@ fun IconDetailSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+    val sheetSnackbarHostState = remember { SnackbarHostState() }
+    val sheetScope = rememberCoroutineScope()
+    val showSheetMessage: (String) -> Unit = { msg ->
+        sheetScope.launch {
+            sheetSnackbarHostState.currentSnackbarData?.dismiss()
+            sheetSnackbarHostState.showSnackbar(msg)
+        }
+    }
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
     ) {
-        IconDetailContent(
-            icon = icon,
-            style = style,
-            axes = axes,
-            svg = svg,
-            isLoadingSvg = isLoadingSvg,
-            inBag = inBag,
-            isFavorite = isFavorite,
-            typefaceCache = typefaceCache,
-            onAxesChange = onAxesChange,
-            onAxesFinished = onAxesFinished,
-            onResetAxes = onResetAxes,
-            onToggleBag = onToggleBag,
-            onToggleFavorite = onToggleFavorite,
-            onExportSvg = onExportSvg,
-            onExportPng = onExportPng,
-            onExportXml = onExportXml,
-            onSharePng = onSharePng,
-            onShareSvg = onShareSvg,
-            onShowMessage = onShowMessage,
-            showCloseButton = false,
-            onClose = onDismiss,
-        )
+        Box(modifier = Modifier.fillMaxWidth()) {
+            IconDetailContent(
+                icon = icon,
+                style = style,
+                axes = axes,
+                svg = svg,
+                isLoadingSvg = isLoadingSvg,
+                inBag = inBag,
+                isFavorite = isFavorite,
+                typefaceCache = typefaceCache,
+                onAxesChange = onAxesChange,
+                onAxesFinished = onAxesFinished,
+                onResetAxes = onResetAxes,
+                onToggleBag = onToggleBag,
+                onToggleFavorite = onToggleFavorite,
+                onExportSvg = onExportSvg,
+                onExportPng = onExportPng,
+                onExportXml = onExportXml,
+                onSharePng = onSharePng,
+                onShareSvg = onShareSvg,
+                onShowMessage = showSheetMessage,
+                showCloseButton = false,
+                onClose = onDismiss,
+            )
+            SnackbarHost(
+                hostState = sheetSnackbarHostState,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+            )
+        }
     }
 }
 
@@ -340,6 +359,7 @@ fun IconDetailContent(
         ) {
             AssistChip(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         onExportSvg(context).fold(
                             onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
@@ -354,6 +374,7 @@ fun IconDetailContent(
             )
             AssistChip(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         onExportPng(context, pngSizePx, exportTintArgb).fold(
                             onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
@@ -368,6 +389,7 @@ fun IconDetailContent(
             )
             AssistChip(
                 onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
                     scope.launch {
                         onExportXml(context).fold(
                             onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
