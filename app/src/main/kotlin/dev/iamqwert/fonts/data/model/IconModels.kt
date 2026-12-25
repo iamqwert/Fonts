@@ -1,0 +1,133 @@
+package dev.iamqwert.fonts.data.model
+
+import kotlinx.serialization.Serializable
+
+@Serializable
+enum class SymbolStyle(
+    val displayName: String,
+    val cssFamily: String,
+    val gstaticSegment: String,
+    val githubFileName: String,
+    val cacheFileName: String,
+) {
+    OUTLINED(
+        displayName = "Outlined",
+        cssFamily = "Material Symbols Outlined",
+        gstaticSegment = "materialsymbolsoutlined",
+        githubFileName = "MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        cacheFileName = "MaterialSymbolsOutlined.ttf",
+    ),
+    ROUNDED(
+        displayName = "Rounded",
+        cssFamily = "Material Symbols Rounded",
+        gstaticSegment = "materialsymbolsrounded",
+        githubFileName = "MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        cacheFileName = "MaterialSymbolsRounded.ttf",
+    ),
+    SHARP(
+        displayName = "Sharp",
+        cssFamily = "Material Symbols Sharp",
+        gstaticSegment = "materialsymbolssharp",
+        githubFileName = "MaterialSymbolsSharp%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        cacheFileName = "MaterialSymbolsSharp.ttf",
+    ),
+}
+
+@Serializable
+data class SymbolAxes(
+    val fill: Float = 0f,
+    val weight: Float = 400f,
+    val grade: Float = 0f,
+    val opticalSize: Float = 24f,
+) {
+    fun toVariationSettings(): String {
+        val fillStr = formatFloat(fill.coerceIn(0f, 1f))
+        val wghtStr = formatFloat(weight.coerceIn(100f, 700f))
+        val gradStr = formatFloat(grade.coerceIn(-50f, 200f))
+        val opszStr = formatFloat(opticalSize.coerceIn(20f, 48f))
+        return "'FILL' $fillStr, 'wght' $wghtStr, 'GRAD' $gradStr, 'opsz' $opszStr"
+    }
+
+    /**
+     * Quantized cache key for fast Typeface LRU reuse during slider scrubbing.
+     */
+    fun toQuantizedKey(): String {
+        val f = (fill * 10f).toInt()
+        val w = (weight / 10f).toInt() * 10
+        val g = (grade / 5f).toInt() * 5
+        val o = opticalSize.toInt()
+        return "F${f}_W${w}_G${g}_O$o"
+    }
+
+    /**
+     * Nearest official static SVG axis directory segment used by fonts.gstatic.com.
+     */
+    fun toStaticSvgAxisSegment(): String {
+        val validWeights = listOf(100, 200, 300, 400, 500, 600, 700)
+        val w = validWeights.minBy { kotlin.math.abs(it - weight) }
+        val validGrades = listOf(-25, 0, 200)
+        val g = validGrades.minBy { kotlin.math.abs(it - grade) }
+        val f = if (fill >= 0.5f) 1 else 0
+
+        val sb = StringBuilder()
+        if (w != 400) sb.append("wght").append(w)
+        if (g != 0) {
+            sb.append("grad")
+            if (g < 0) sb.append('N').append(-g) else sb.append(g)
+        }
+        if (f == 1) sb.append("fill1")
+        return if (sb.isEmpty()) "default" else sb.toString()
+    }
+
+    fun nearestStaticOpsz(): Int {
+        val validOpsz = listOf(20, 24, 40, 48)
+        return validOpsz.minBy { kotlin.math.abs(it - opticalSize) }
+    }
+
+    val isDefault: Boolean
+        get() = fill == 0f && weight == 400f && grade == 0f && opticalSize == 24f
+
+    private fun formatFloat(v: Float): String {
+        val rounded = kotlin.math.round(v * 100f) / 100f
+        return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
+        else rounded.toString()
+    }
+}
+
+@Serializable
+data class SymbolIconItem(
+    val name: String,
+    val codepoint: Int,
+    val version: Int = 1,
+    val popularity: Int = 0,
+    val categories: List<String> = emptyList(),
+    val tags: List<String> = emptyList(),
+) {
+    val glyph: String get() = String(Character.toChars(codepoint))
+    val codepointHex: String get() = codepoint.toString(16).uppercase().padStart(4, '0')
+    val displayTitle: String
+        get() = name.split('_').joinToString(" ") { part ->
+            part.replaceFirstChar { if (it.isLowerCase()) it.titlecase() else it.toString() }
+        }
+}
+
+@Serializable
+data class IconsCatalogPayload(
+    val icons: List<SymbolIconItem> = emptyList(),
+    val categories: List<String> = emptyList(),
+    val fetchedAtMillis: Long = 0L,
+)
+
+enum class IconViewMode {
+    COMPACT_GRID,
+    GRID,
+    LIST,
+}
+
+data class IconFilterState(
+    val query: String = "",
+    val style: SymbolStyle = SymbolStyle.OUTLINED,
+    val selectedCategory: String? = null,
+    val axes: SymbolAxes = SymbolAxes(),
+    val viewMode: IconViewMode = IconViewMode.GRID,
+)

@@ -1,0 +1,66 @@
+package dev.iamqwert.fonts.data.repository
+
+import dev.iamqwert.fonts.data.cache.MetadataCache
+import dev.iamqwert.fonts.data.cache.TypefaceCache
+import dev.iamqwert.fonts.data.local.BaselineCatalog
+import dev.iamqwert.fonts.data.model.FontsCatalogPayload
+import dev.iamqwert.fonts.data.remote.GoogleFontsApi
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+class FontsRepository(
+    private val api: GoogleFontsApi,
+    private val metadataCache: MetadataCache,
+    val typefaceCache: TypefaceCache,
+) {
+    private val mutex = Mutex()
+
+    private val _catalog = MutableStateFlow(BaselineCatalog.defaultFontsPayload)
+    val catalog: StateFlow<FontsCatalogPayload> = _catalog.asStateFlow()
+
+    private val _isRefreshing = MutableStateFlow(false)
+    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+
+    private val _isUsingBaseline = MutableStateFlow(true)
+    val isUsingBaseline: StateFlow<Boolean> = _isUsingBaseline.asStateFlow()
+
+    private val _lastError = MutableStateFlow<String?>(null)
+    val lastError: StateFlow<String?> = _lastError.asStateFlow()
+
+    suspend fun loadInitial() {
+        val cached = metadataCache.loadFonts()
+        if (cached != null && cached.families.isNotEmpty()) {
+            _catalog.value = cached
+            _isUsingBaseline.value = false
+        }
+        val ageMillis = System.currentTimeMillis() - (cached?.fetchedAtMillis ?: 0L)
+        if (cached == null || ageMillis > CACHE_TTL_MILLIS) {
+            refresh(force = cached == null)
+        }
+    }
+
+    suspend fun refresh(force: Boolean = true) = mutex.withLock {
+        if (_isRefreshing.value && !force) return@withLock
+        _isRefreshing.value = true
+        _lastError.value = null
+        try {
+            val remote = api.fetchFontsCatalog()
+            if (remote.families.isNotEmpty()) {
+                _catalog.value = remote
+                _isUsingBaseline.value = false
+                metadataCache.saveFonts(remote)
+            }
+        } catch (e: Exception) {
+            _lastError.value = e.message ?: "Network error"
+        } finally {
+            _isRefreshing.value = false
+        }
+    }
+
+    companion object {
+        private const val CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24 * 3 // 3 days
+    }
+}

@@ -1,0 +1,299 @@
+package dev.iamqwert.fonts.data.remote
+
+import dev.iamqwert.fonts.data.model.AxisRegistryEntry
+import dev.iamqwert.fonts.data.model.FontAxis
+import dev.iamqwert.fonts.data.model.FontFamilyItem
+import dev.iamqwert.fonts.data.model.FontsCatalogPayload
+import dev.iamqwert.fonts.data.model.IconsCatalogPayload
+import dev.iamqwert.fonts.data.model.SymbolAxes
+import dev.iamqwert.fonts.data.model.SymbolIconItem
+import dev.iamqwert.fonts.data.model.SymbolStyle
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.booleanOrNull
+import kotlinx.serialization.json.floatOrNull
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
+import kotlinx.serialization.json.longOrNull
+import okhttp3.OkHttpClient
+import okhttp3.Request
+import java.io.File
+import java.net.URLEncoder
+import java.util.concurrent.TimeUnit
+
+class GoogleFontsApi(
+    private val client: OkHttpClient = defaultClient(),
+) {
+    private val json = Json { ignoreUnknownKeys = true }
+
+    suspend fun fetchFontsCatalog(): FontsCatalogPayload = withContext(Dispatchers.IO) {
+        val raw = getString(FONTS_METADATA_URL)
+        val clean = stripXssiPrefix(raw)
+        val root = json.parseToJsonElement(clean).jsonObject
+
+        val axisRegistry = root["axisRegistry"]?.jsonArray?.mapNotNull { elem ->
+            val obj = elem.jsonObject
+            val tag = obj["tag"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            AxisRegistryEntry(
+                tag = tag,
+                displayName = obj["displayName"]?.jsonPrimitive?.content ?: tag,
+                min = obj["min"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                max = obj["max"]?.jsonPrimitive?.floatOrNull ?: 100f,
+                defaultValue = obj["defaultValue"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                description = obj["description"]?.jsonPrimitive?.content.orEmpty(),
+            )
+        }.orEmpty()
+
+        val families = root["familyMetadataList"]?.jsonArray?.mapNotNull { elem ->
+            val obj = elem.jsonObject
+            val family = obj["family"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val variants = obj["fonts"]?.jsonObject?.keys?.toList()?.sortedWith(
+                compareBy(
+                    { it.removeSuffix("i").toIntOrNull() ?: 400 },
+                    { if (it.endsWith("i")) 1 else 0 },
+                ),
+            ).orEmpty()
+
+            val axes = obj["axes"]?.jsonArray?.mapNotNull { axisEl ->
+                val a = axisEl.jsonObject
+                val tag = a["tag"]?.jsonPrimitive?.content ?: return@mapNotNull null
+                FontAxis(
+                    tag = tag,
+                    min = a["min"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                    max = a["max"]?.jsonPrimitive?.floatOrNull ?: 100f,
+                    defaultValue = a["defaultValue"]?.jsonPrimitive?.floatOrNull ?: 0f,
+                )
+            }.orEmpty()
+
+            val subsets = obj["subsets"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content }
+                ?.filterNot { it == "menu" }
+                .orEmpty()
+
+            val designers = obj["designers"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content }
+                .orEmpty()
+
+            FontFamilyItem(
+                family = family,
+                displayName = obj["displayName"]?.takeUnless { it.jsonPrimitive.content == "null" }?.jsonPrimitive?.content,
+                category = obj["category"]?.jsonPrimitive?.content ?: "Sans Serif",
+                stroke = obj["stroke"]?.takeUnless { it.jsonPrimitive.content == "null" }?.jsonPrimitive?.content.orEmpty(),
+                sizeBytes = obj["size"]?.jsonPrimitive?.longOrNull ?: 0L,
+                subsets = subsets,
+                variants = variants.ifEmpty { listOf("400") },
+                axes = axes,
+                designers = designers,
+                lastModified = obj["lastModified"]?.jsonPrimitive?.content.orEmpty(),
+                dateAdded = obj["dateAdded"]?.jsonPrimitive?.content.orEmpty(),
+                popularity = obj["popularity"]?.jsonPrimitive?.intOrNull ?: Int.MAX_VALUE,
+                trending = obj["trending"]?.jsonPrimitive?.intOrNull ?: Int.MAX_VALUE,
+                defaultSort = obj["defaultSort"]?.jsonPrimitive?.intOrNull ?: Int.MAX_VALUE,
+                isNoto = obj["isNoto"]?.jsonPrimitive?.booleanOrNull ?: false,
+                isOpenSource = obj["isOpenSource"]?.jsonPrimitive?.booleanOrNull ?: true,
+            )
+        }.orEmpty()
+
+        FontsCatalogPayload(
+            axisRegistry = axisRegistry,
+            families = families,
+            fetchedAtMillis = System.currentTimeMillis(),
+        )
+    }
+
+    suspend fun fetchIconsCatalog(): IconsCatalogPayload = withContext(Dispatchers.IO) {
+        val raw = getString(ICONS_METADATA_URL)
+        val clean = stripXssiPrefix(raw)
+        val root = json.parseToJsonElement(clean).jsonObject
+        val iconsArray = root["icons"]?.jsonArray ?: JsonArray(emptyList())
+
+        val categorySet = linkedSetOf<String>()
+        val items = iconsArray.mapNotNull { elem ->
+            val obj = elem.jsonObject
+            val name = obj["name"]?.jsonPrimitive?.content ?: return@mapNotNull null
+            val codepoint = obj["codepoint"]?.jsonPrimitive?.intOrNull ?: return@mapNotNull null
+            val unsupported = obj["unsupported_families"]?.jsonArray
+                ?.map { it.jsonPrimitive.content }
+                ?.toSet()
+                .orEmpty()
+            // Skip icons unsupported by all Material Symbols styles
+            if (unsupported.contains("Material Symbols Outlined") &&
+                unsupported.contains("Material Symbols Rounded") &&
+                unsupported.contains("Material Symbols Sharp")
+            ) {
+                return@mapNotNull null
+            }
+
+            val categories = obj["categories"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content }
+                .orEmpty()
+            categorySet.addAll(categories)
+
+            val tags = obj["tags"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content }
+                .orEmpty()
+
+            SymbolIconItem(
+                name = name,
+                codepoint = codepoint,
+                version = obj["version"]?.jsonPrimitive?.intOrNull ?: 1,
+                popularity = obj["popularity"]?.jsonPrimitive?.intOrNull ?: 0,
+                categories = categories,
+                tags = tags,
+            )
+        }.sortedByDescending { it.popularity }
+
+        IconsCatalogPayload(
+            icons = items,
+            categories = categorySet.sorted(),
+            fetchedAtMillis = System.currentTimeMillis(),
+        )
+    }
+
+    /**
+     * Resolves a direct TTF URL for a Google Font family & weight using the css2 endpoint.
+     * Passing a non-WOFF2 User-Agent instructs Google Fonts to serve native TrueType (.ttf).
+     */
+    suspend fun resolveFontTtfUrl(
+        family: String,
+        weight: Int = 400,
+        italic: Boolean = false,
+        previewText: String? = null,
+    ): String? = withContext(Dispatchers.IO) {
+        val encodedFamily = URLEncoder.encode(family, Charsets.UTF_8.name())
+        val query = buildString {
+            append("https://fonts.googleapis.com/css2?family=")
+            append(encodedFamily)
+            if (italic) {
+                append(":ital,wght@1,").append(weight.coerceIn(100, 900))
+            } else {
+                append(":wght@").append(weight.coerceIn(100, 900))
+            }
+            if (!previewText.isNullOrBlank()) {
+                val subset = URLEncoder.encode(previewText.take(120), Charsets.UTF_8.name())
+                append("&text=").append(subset)
+            }
+        }
+        val css = runCatching { getString(query, userAgent = TTF_USER_AGENT) }.getOrNull()
+            ?: if (weight != 400 || italic) {
+                runCatching {
+                    getString(
+                        "https://fonts.googleapis.com/css2?family=$encodedFamily",
+                        userAgent = TTF_USER_AGENT,
+                    )
+                }.getOrNull()
+            } else null
+
+        if (css == null) return@withContext null
+        TTF_URL_REGEX.find(css)?.groupValues?.getOrNull(1)
+    }
+
+    /**
+     * Attempts to resolve the full variable TTF directly from google/fonts GitHub repo for live axis scrubbing.
+     */
+    suspend fun downloadVariableFontTtf(
+        family: FontFamilyItem,
+        destFile: File,
+    ): Boolean = withContext(Dispatchers.IO) {
+        if (!family.isVariable) return@withContext false
+        val slug = family.family.lowercase().replace(Regex("[^a-z0-9]"), "")
+        val pascal = family.family.split(' ').joinToString("") {
+            it.replaceFirstChar { c -> c.uppercase() }
+        }
+        val axisList = family.axes.map { it.tag }.sorted().joinToString(",")
+        val encodedAxes = URLEncoder.encode("[$axisList]", Charsets.UTF_8.name())
+            .replace("+", "%20")
+        val licenseDirs = listOf("ofl", "apache", "ufl")
+
+        for (dir in licenseDirs) {
+            val url = "https://raw.githubusercontent.com/google/fonts/main/$dir/$slug/$pascal$encodedAxes.ttf"
+            if (downloadToFile(url, destFile)) return@withContext true
+        }
+        false
+    }
+
+    suspend fun downloadSymbolVariableFont(style: SymbolStyle, destFile: File): Boolean =
+        withContext(Dispatchers.IO) {
+            val url = "https://raw.githubusercontent.com/google/material-design-icons/master/variablefont/${style.githubFileName}"
+            downloadToFile(url, destFile)
+        }
+
+    suspend fun fetchSymbolSvg(
+        iconName: String,
+        style: SymbolStyle,
+        axes: SymbolAxes,
+    ): String = withContext(Dispatchers.IO) {
+        val axisSeg = axes.toStaticSvgAxisSegment()
+        val sizePx = axes.nearestStaticOpsz()
+        val url = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/$axisSeg/${sizePx}px.svg"
+        runCatching { getString(url) }.getOrElse {
+            // Fallback to default 24px if a rare axis combination isn't pre-rendered
+            val fallbackUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
+            getString(fallbackUrl)
+        }
+    }
+
+    suspend fun downloadToFile(url: String, destFile: File): Boolean = withContext(Dispatchers.IO) {
+        val tmp = File(destFile.parentFile, "${destFile.name}.part")
+        try {
+            destFile.parentFile?.mkdirs()
+            val request = Request.Builder().url(url).build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) return@withContext false
+                val body = response.body
+                tmp.outputStream().use { out ->
+                    body.byteStream().copyTo(out)
+                }
+            }
+            if (tmp.length() > 100L) {
+                if (destFile.exists()) destFile.delete()
+                tmp.renameTo(destFile)
+            } else {
+                tmp.delete()
+                false
+            }
+        } catch (_: Exception) {
+            tmp.delete()
+            false
+        }
+    }
+
+    private fun getString(url: String, userAgent: String? = null): String {
+        val builder = Request.Builder().url(url)
+        if (userAgent != null) builder.header("User-Agent", userAgent)
+        client.newCall(builder.build()).execute().use { response ->
+            if (!response.isSuccessful) {
+                throw IllegalStateException("HTTP ${response.code} for $url")
+            }
+            return response.body.string()
+        }
+    }
+
+    private fun stripXssiPrefix(raw: String): String {
+        val trimmed = raw.trimStart()
+        return if (trimmed.startsWith(")]}'")) {
+            trimmed.substringAfter('\n')
+        } else {
+            trimmed
+        }
+    }
+
+    companion object {
+        const val FONTS_METADATA_URL = "https://fonts.google.com/metadata/fonts"
+        const val ICONS_METADATA_URL = "https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true"
+        private const val TTF_USER_AGENT = "curl/7.68.0"
+        private val TTF_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+\.ttf)\)""")
+
+        fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
+            .connectTimeout(15, TimeUnit.SECONDS)
+            .readTimeout(60, TimeUnit.SECONDS)
+            .writeTimeout(30, TimeUnit.SECONDS)
+            .followRedirects(true)
+            .build()
+    }
+}

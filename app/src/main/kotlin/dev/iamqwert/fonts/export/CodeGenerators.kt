@@ -1,0 +1,309 @@
+package dev.iamqwert.fonts.export
+
+import dev.iamqwert.fonts.data.model.BagFontItem
+import dev.iamqwert.fonts.data.model.BagIconItem
+import dev.iamqwert.fonts.data.model.FontFamilyItem
+import dev.iamqwert.fonts.data.model.SelectionBagState
+import dev.iamqwert.fonts.data.model.SymbolAxes
+import dev.iamqwert.fonts.data.model.SymbolIconItem
+import dev.iamqwert.fonts.data.model.SymbolStyle
+import java.net.URLEncoder
+
+object CodeGenerators {
+
+    fun fontWebLink(family: FontFamilyItem, selectedAxes: Map<String, Float> = emptyMap()): String {
+        val param = buildFontQueryParam(family.family, family.isVariable, selectedAxes, 400)
+        return """
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="https://fonts.googleapis.com/css2?family=$param&display=swap" rel="stylesheet">
+        """.trimIndent()
+    }
+
+    fun fontCssRule(family: FontFamilyItem, selectedAxes: Map<String, Float> = emptyMap()): String {
+        val fallback = when (family.category.lowercase()) {
+            "serif" -> "serif"
+            "monospace" -> "monospace"
+            "handwriting" -> "cursive"
+            else -> "sans-serif"
+        }
+        val slug = family.family.lowercase().replace(Regex("[^a-z0-9]+"), "-")
+        val wght = selectedAxes["wght"]?.toInt() ?: 400
+        return """
+            .$slug {
+              font-family: "${family.family}", $fallback;
+              font-optical-sizing: auto;
+              font-weight: $wght;
+              font-style: normal;
+            }
+        """.trimIndent()
+    }
+
+    fun fontComposeSnippet(family: FontFamilyItem, selectedAxes: Map<String, Float> = emptyMap()): String {
+        val valName = family.family.replace(Regex("[^A-Za-z0-9]"), "").replaceFirstChar { it.uppercase() }
+        val resName = family.family.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        val wght = selectedAxes["wght"]?.toInt() ?: 400
+        val variation = if (selectedAxes.isNotEmpty()) {
+            val args = selectedAxes.entries.joinToString(", ") { (k, v) ->
+                "FontVariation.Setting(\"$k\", ${formatNum(v)}f)"
+            }
+            "\n        variationSettings = FontVariation.Settings($args),"
+        } else ""
+        return """
+            val ${valName}FontFamily = FontFamily(
+                Font(
+                    resId = R.font.$resName,
+                    weight = FontWeight($wght),$variation
+                )
+            )
+        """.trimIndent()
+    }
+
+    fun iconHtmlSnippet(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes): String {
+        val cssClass = "material-symbols-${style.displayName.lowercase()}"
+        val familyEnc = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
+        val link = "https://fonts.googleapis.com/css2?family=$familyEnc:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+        return """
+            <link rel="stylesheet" href="$link" />
+            <span class="$cssClass" style="font-variation-settings: ${axes.toVariationSettings()};">
+              ${icon.name}
+            </span>
+        """.trimIndent()
+    }
+
+    fun svgToVectorDrawableXml(svg: String, sizeDp: Int = 24): String {
+        val viewBox = VIEWBOX_REGEX.find(svg)?.groupValues?.getOrNull(1)
+            ?.split(Regex("[\\s,]+"))
+            ?.mapNotNull { it.toFloatOrNull() }
+        val minX = viewBox?.getOrNull(0) ?: 0f
+        val minY = viewBox?.getOrNull(1) ?: 0f
+        val vw = viewBox?.getOrNull(2) ?: 960f
+        val vh = viewBox?.getOrNull(3) ?: 960f
+        val paths = PATH_D_REGEX.findAll(svg).map { it.groupValues[1] }.toList()
+        val pathNodes = paths.joinToString("\n") { d ->
+            """
+                <path
+                    android:fillColor="@android:color/white"
+                    android:pathData="$d" />
+            """.trimIndent()
+        }
+        val body = if (minX != 0f || minY != 0f) {
+            """
+                <group
+                    android:translateX="${formatNum(-minX)}"
+                    android:translateY="${formatNum(-minY)}">
+                ${pathNodes.prependIndent("    ")}
+                </group>
+            """.trimIndent().prependIndent("    ")
+        } else {
+            pathNodes.prependIndent("    ")
+        }
+        return """
+            <vector xmlns:android="http://schemas.android.com/apk/res/android"
+                android:width="${sizeDp}dp"
+                android:height="${sizeDp}dp"
+                android:viewportWidth="${formatNum(vw)}"
+                android:viewportHeight="${formatNum(vh)}"
+                android:tint="?attr/colorControlNormal">
+            $body
+            </vector>
+        """.trimIndent()
+    }
+
+    fun svgToComposeImageVector(svg: String, iconName: String, sizeDp: Int = 24): String {
+        val pascal = iconName.split('_').joinToString("") { part ->
+            part.replaceFirstChar { it.uppercase() }
+        }
+        val viewBox = VIEWBOX_REGEX.find(svg)?.groupValues?.getOrNull(1)
+            ?.split(Regex("[\\s,]+"))
+            ?.mapNotNull { it.toFloatOrNull() }
+        val minX = viewBox?.getOrNull(0) ?: 0f
+        val minY = viewBox?.getOrNull(1) ?: 0f
+        val vw = viewBox?.getOrNull(2) ?: 960f
+        val vh = viewBox?.getOrNull(3) ?: 960f
+        val paths = PATH_D_REGEX.findAll(svg).map { it.groupValues[1] }.toList()
+        val pathCalls = paths.joinToString("\n") { d ->
+            val cmds = parseSvgPathToComposeCalls(d)
+            """
+                path(fill = SolidColor(Color.Black)) {
+                ${cmds.prependIndent("    ")}
+                }
+            """.trimIndent()
+        }
+        val body = if (minX != 0f || minY != 0f) {
+            """
+                group(translationX = ${formatNum(-minX)}f, translationY = ${formatNum(-minY)}f) {
+                ${pathCalls.prependIndent("    ")}
+                }
+            """.trimIndent().prependIndent("        ")
+        } else {
+            pathCalls.prependIndent("        ")
+        }
+        return """
+            val $pascal: ImageVector by lazy {
+                ImageVector.Builder(
+                    name = "$pascal",
+                    defaultWidth = $sizeDp.dp,
+                    defaultHeight = $sizeDp.dp,
+                    viewportWidth = ${formatNum(vw)}f,
+                    viewportHeight = ${formatNum(vh)}f,
+                ).apply {
+            $body
+                }.build()
+            }
+        """.trimIndent()
+    }
+
+    fun bagWebLink(bag: SelectionBagState): String {
+        val params = mutableListOf<String>()
+        bag.fonts.forEach { font ->
+            params.add("family=" + buildFontQueryParam(font.family, font.isVariable, font.selectedAxes, font.selectedWeight))
+        }
+        bag.icons.groupBy { it.style }.forEach { (style, icons) ->
+            val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
+            val names = icons.map { it.name }.distinct().sorted().joinToString(",")
+            params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+        }
+        if (params.isEmpty()) return ""
+        val href = "https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap"
+        return """
+            <link rel="preconnect" href="https://fonts.googleapis.com">
+            <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+            <link href="$href" rel="stylesheet">
+        """.trimIndent()
+    }
+
+    fun bagCssImport(bag: SelectionBagState): String {
+        val params = mutableListOf<String>()
+        bag.fonts.forEach { font ->
+            params.add("family=" + buildFontQueryParam(font.family, font.isVariable, font.selectedAxes, font.selectedWeight))
+        }
+        bag.icons.groupBy { it.style }.forEach { (style, icons) ->
+            val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
+            val names = icons.map { it.name }.distinct().sorted().joinToString(",")
+            params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+        }
+        if (params.isEmpty()) return ""
+        return """@import url('https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap');"""
+    }
+
+    fun bagComposeBundle(bag: SelectionBagState): String {
+        val sections = mutableListOf<String>()
+        bag.fonts.forEach { font: BagFontItem ->
+            val valName = font.family.replace(Regex("[^A-Za-z0-9]"), "").replaceFirstChar { it.uppercase() }
+            val resName = font.family.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+            sections.add(
+                """
+                val ${valName}FontFamily = FontFamily(
+                    Font(R.font.$resName, FontWeight(${font.selectedWeight}))
+                )
+                """.trimIndent(),
+            )
+        }
+        if (bag.icons.isNotEmpty()) {
+            val entries = bag.icons.joinToString("\n") { icon: BagIconItem ->
+                "    \"${icon.name}\" to 0x${icon.codepointHex}, // ${icon.style.displayName} (${icon.axes.toVariationSettings()})"
+            }
+            sections.add("val selectedSymbols = mapOf(\n$entries\n)")
+        }
+        return sections.joinToString("\n\n")
+    }
+
+    private fun buildFontQueryParam(
+        family: String,
+        isVariable: Boolean,
+        selectedAxes: Map<String, Float>,
+        weight: Int,
+    ): String {
+        val encoded = URLEncoder.encode(family, Charsets.UTF_8.name())
+        return if (isVariable && selectedAxes.isNotEmpty()) {
+            val sorted = selectedAxes.entries.sortedBy { it.key }
+            val tags = sorted.joinToString(",") { it.key }
+            val vals = sorted.joinToString(",") { formatNum(it.value) }
+            "$encoded:$tags@$vals"
+        } else if (weight != 400) {
+            "$encoded:wght@$weight"
+        } else {
+            encoded
+        }
+    }
+
+    private fun formatNum(v: Float): String {
+        val rounded = kotlin.math.round(v * 100f) / 100f
+        return if (rounded == rounded.toInt().toFloat()) rounded.toInt().toString()
+        else rounded.toString()
+    }
+
+    /**
+     * Parses standard SVG path commands (M/m/L/l/H/h/V/v/C/c/S/s/Q/q/T/t/A/a/Z/z)
+     * into Jetpack Compose ImageVector PathBuilder DSL lines.
+     */
+    internal fun parseSvgPathToComposeCalls(d: String): String {
+        val tokens = PATH_TOKEN_REGEX.findAll(d).map { it.value }.toList()
+        val out = mutableListOf<String>()
+        var i = 0
+        var cmd = ' '
+
+        fun hasNum(): Boolean = i < tokens.size && !tokens[i][0].isLetter()
+        fun nextNum(): Float = tokens[i++].toFloat()
+        fun f(v: Float): String = "${formatNum(v)}f"
+
+        while (i < tokens.size) {
+            if (tokens[i][0].isLetter()) {
+                cmd = tokens[i++][0]
+            }
+            when (cmd) {
+                'M' -> {
+                    out.add("moveTo(${f(nextNum())}, ${f(nextNum())})")
+                    cmd = 'L'
+                }
+                'm' -> {
+                    out.add("moveToRelative(${f(nextNum())}, ${f(nextNum())})")
+                    cmd = 'l'
+                }
+                'L' -> out.add("lineTo(${f(nextNum())}, ${f(nextNum())})")
+                'l' -> out.add("lineToRelative(${f(nextNum())}, ${f(nextNum())})")
+                'H' -> out.add("horizontalLineTo(${f(nextNum())})")
+                'h' -> out.add("horizontalLineToRelative(${f(nextNum())})")
+                'V' -> out.add("verticalLineTo(${f(nextNum())})")
+                'v' -> out.add("verticalLineToRelative(${f(nextNum())})")
+                'C' -> out.add(
+                    "curveTo(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'c' -> out.add(
+                    "curveToRelative(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'S' -> out.add(
+                    "reflectiveCurveTo(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                's' -> out.add(
+                    "reflectiveCurveToRelative(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'Q' -> out.add(
+                    "quadTo(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'q' -> out.add(
+                    "quadToRelative(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'T' -> out.add("reflectiveQuadTo(${f(nextNum())}, ${f(nextNum())})")
+                't' -> out.add("reflectiveQuadToRelative(${f(nextNum())}, ${f(nextNum())})")
+                'A' -> out.add(
+                    "arcTo(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${nextNum() != 0f}, ${nextNum() != 0f}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'a' -> out.add(
+                    "arcToRelative(${f(nextNum())}, ${f(nextNum())}, ${f(nextNum())}, ${nextNum() != 0f}, ${nextNum() != 0f}, ${f(nextNum())}, ${f(nextNum())})",
+                )
+                'Z', 'z' -> {
+                    out.add("close()")
+                    if (!hasNum()) cmd = ' '
+                }
+                else -> i++
+            }
+        }
+        return out.joinToString("\n")
+    }
+
+    private val VIEWBOX_REGEX = Regex("""viewBox="([^"]+)"""")
+    private val PATH_D_REGEX = Regex("""<path[^>]*\bd="([^"]+)"""")
+    private val PATH_TOKEN_REGEX = Regex("""[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?""")
+}

@@ -1,0 +1,244 @@
+package dev.iamqwert.fonts.ui.icons
+
+import android.content.Context
+import android.graphics.Color
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import dev.iamqwert.fonts.data.cache.SymbolFontStatus
+import dev.iamqwert.fonts.data.cache.TypefaceCache
+import dev.iamqwert.fonts.data.model.BagIconItem
+import dev.iamqwert.fonts.data.model.IconFilterState
+import dev.iamqwert.fonts.data.model.IconViewMode
+import dev.iamqwert.fonts.data.model.SelectionBagState
+import dev.iamqwert.fonts.data.model.SymbolAxes
+import dev.iamqwert.fonts.data.model.SymbolIconItem
+import dev.iamqwert.fonts.data.model.SymbolStyle
+import dev.iamqwert.fonts.data.repository.BagRepository
+import dev.iamqwert.fonts.data.repository.IconsRepository
+import dev.iamqwert.fonts.export.CodeGenerators
+import dev.iamqwert.fonts.export.FileExporter
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharingStarted
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+
+data class IconsUiState(
+    val filter: IconFilterState = IconFilterState(),
+    val icons: List<SymbolIconItem> = emptyList(),
+    val totalCount: Int = 0,
+    val categories: List<String> = emptyList(),
+    val isRefreshing: Boolean = false,
+    val isUsingBaseline: Boolean = true,
+    val symbolStatus: SymbolFontStatus = SymbolFontStatus.Idle,
+    val selectedIcon: SymbolIconItem? = null,
+    val selectedIconSvg: String? = null,
+    val isLoadingSvg: Boolean = false,
+    val showAxesPanel: Boolean = false,
+    val bag: SelectionBagState = SelectionBagState(),
+)
+
+class IconsViewModel(
+    private val iconsRepository: IconsRepository,
+    private val bagRepository: BagRepository,
+) : ViewModel() {
+    val typefaceCache: TypefaceCache get() = iconsRepository.typefaceCache
+
+    private val filter = MutableStateFlow(IconFilterState())
+    private val selectedIcon = MutableStateFlow<SymbolIconItem?>(null)
+    private val selectedIconSvg = MutableStateFlow<String?>(null)
+    private val isLoadingSvg = MutableStateFlow(false)
+    private val showAxesPanel = MutableStateFlow(false)
+
+    private val catalogFlow = combine(
+        iconsRepository.catalog,
+        iconsRepository.isRefreshing,
+        iconsRepository.isUsingBaseline,
+        typefaceCache.symbolStatus,
+    ) { catalog, refreshing, baseline, statuses ->
+        Quad(catalog, refreshing, baseline, statuses)
+    }
+
+    val uiState: StateFlow<IconsUiState> = combine(
+        filter,
+        catalogFlow,
+        selectedIcon,
+        selectedIconSvg,
+        combine(isLoadingSvg, showAxesPanel, bagRepository.bagState) { loading, axesOpen, bag ->
+            Triple(loading, axesOpen, bag)
+        },
+    ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag) ->
+        val q = f.query.trim().lowercase()
+        val filtered = catalog.icons.filter { icon ->
+            val catOk = f.selectedCategory == null || icon.categories.contains(f.selectedCategory)
+            val queryOk = q.isEmpty() ||
+                icon.name.contains(q) ||
+                icon.displayTitle.lowercase().contains(q) ||
+                icon.tags.any { it.lowercase().contains(q) } ||
+                icon.codepointHex.lowercase().contains(q)
+            catOk && queryOk
+        }
+        IconsUiState(
+            filter = f,
+            icons = filtered,
+            totalCount = catalog.icons.size,
+            categories = catalog.categories,
+            isRefreshing = refreshing,
+            isUsingBaseline = baseline,
+            symbolStatus = statuses[f.style] ?: SymbolFontStatus.Idle,
+            selectedIcon = selIcon,
+            selectedIconSvg = selSvg,
+            isLoadingSvg = loadingSvg,
+            showAxesPanel = axesOpen,
+            bag = bag,
+        )
+    }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IconsUiState())
+
+    init {
+        viewModelScope.launch {
+            iconsRepository.loadInitial()
+        }
+        ensureSymbolFont(SymbolStyle.OUTLINED)
+    }
+
+    fun setQuery(query: String) {
+        filter.update { it.copy(query = query) }
+    }
+
+    fun setStyle(style: SymbolStyle) {
+        filter.update { it.copy(style = style) }
+        ensureSymbolFont(style)
+        selectedIcon.value?.let { fetchSvgFor(it, style, filter.value.axes) }
+    }
+
+    fun setCategory(category: String?) {
+        filter.update { it.copy(selectedCategory = if (it.selectedCategory == category) null else category) }
+    }
+
+    fun setViewMode(mode: IconViewMode) {
+        filter.update { it.copy(viewMode = mode) }
+    }
+
+    fun toggleAxesPanel() {
+        showAxesPanel.update { !it }
+    }
+
+    fun updateAxes(axes: SymbolAxes) {
+        filter.update { it.copy(axes = axes) }
+    }
+
+    fun resetAxes() {
+        filter.update { it.copy(axes = SymbolAxes()) }
+    }
+
+    fun clearFilters() {
+        filter.update { it.copy(query = "", selectedCategory = null) }
+    }
+
+    fun refresh() {
+        viewModelScope.launch {
+            iconsRepository.refresh(force = true)
+            ensureSymbolFont(filter.value.style)
+        }
+    }
+
+    fun ensureSymbolFont(style: SymbolStyle = filter.value.style) {
+        viewModelScope.launch {
+            typefaceCache.ensureSymbolFontReady(style)
+        }
+    }
+
+    fun selectIcon(icon: SymbolIconItem?) {
+        selectedIcon.value = icon
+        selectedIconSvg.value = null
+        if (icon != null) {
+            fetchSvgFor(icon, filter.value.style, filter.value.axes)
+        }
+    }
+
+    fun refreshSelectedSvg() {
+        val icon = selectedIcon.value ?: return
+        fetchSvgFor(icon, filter.value.style, filter.value.axes)
+    }
+
+    private fun fetchSvgFor(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes) {
+        viewModelScope.launch {
+            isLoadingSvg.value = true
+            val svg = runCatching { iconsRepository.fetchSvg(icon.name, style, axes) }.getOrNull()
+            if (selectedIcon.value?.name == icon.name) {
+                selectedIconSvg.value = svg
+            }
+            isLoadingSvg.value = false
+        }
+    }
+
+    fun toggleIconInBag(icon: SymbolIconItem) {
+        val f = filter.value
+        viewModelScope.launch {
+            bagRepository.toggleIcon(
+                BagIconItem(
+                    name = icon.name,
+                    codepoint = icon.codepoint,
+                    style = f.style,
+                    axes = f.axes,
+                ),
+            )
+        }
+    }
+
+    suspend fun exportSvg(context: Context, icon: SymbolIconItem): Result<String> {
+        val f = filter.value
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
+        val fileName = "${icon.name}_${f.style.name.lowercase()}_${f.axes.toStaticSvgAxisSegment()}.svg"
+        return FileExporter.saveToDownloads(context, fileName, "image/svg+xml", svg.toByteArray(), "Fonts/Icons")
+    }
+
+    suspend fun exportVectorXml(context: Context, icon: SymbolIconItem): Result<String> {
+        val f = filter.value
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
+        val xml = CodeGenerators.svgToVectorDrawableXml(svg)
+        val fileName = "ic_${icon.name}_${f.style.name.lowercase()}.xml"
+        return FileExporter.saveToDownloads(context, fileName, "application/xml", xml.toByteArray(), "Fonts/Icons")
+    }
+
+    suspend fun exportPng(context: Context, icon: SymbolIconItem, sizePx: Int = 512): Result<String> {
+        val f = filter.value
+        val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
+            ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
+        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = Color.BLACK)
+        val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
+        return FileExporter.saveToDownloads(context, fileName, "image/png", bytes, "Fonts/Icons")
+    }
+
+    suspend fun sharePng(context: Context, icon: SymbolIconItem, sizePx: Int = 512): Result<Unit> {
+        val f = filter.value
+        val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
+            ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
+        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = Color.BLACK)
+        val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
+        return FileExporter.shareBytes(context, fileName, "image/png", bytes)
+    }
+
+    suspend fun shareSvg(context: Context, icon: SymbolIconItem): Result<Unit> {
+        val f = filter.value
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
+        val fileName = "${icon.name}_${f.style.name.lowercase()}.svg"
+        return FileExporter.shareBytes(context, fileName, "image/svg+xml", svg.toByteArray())
+    }
+
+    private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    class Factory(
+        private val iconsRepository: IconsRepository,
+        private val bagRepository: BagRepository,
+    ) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T {
+            return IconsViewModel(iconsRepository, bagRepository) as T
+        }
+    }
+}

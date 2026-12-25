@@ -1,0 +1,64 @@
+package dev.iamqwert.fonts.ui.components
+
+import android.graphics.Typeface
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.TextUnit
+import androidx.compose.ui.unit.sp
+import dev.iamqwert.fonts.data.cache.TypefaceCache
+
+@Composable
+fun FontPreviewText(
+    family: String,
+    text: String,
+    typefaceCache: TypefaceCache,
+    modifier: Modifier = Modifier,
+    fontSize: TextUnit = 26.sp,
+    lineHeight: TextUnit = fontSize * 1.25f,
+    color: Color = Color.Unspecified,
+    maxLines: Int = 3,
+    weight: Int = 400,
+    style: TextStyle = LocalTextStyle.current,
+    useMenuSubset: Boolean = true,
+) {
+    val subsetHint = if (useMenuSubset) null else text
+    var typeface by remember(family, weight, subsetHint) {
+        mutableStateOf<Typeface?>(null)
+    }
+
+    LaunchedEffect(family, weight, subsetHint) {
+        typeface = typefaceCache.getPreviewTypeface(
+            family = family,
+            weight = weight,
+            previewText = subsetHint,
+        )
+    }
+
+    val composedFamily = remember(typeface) {
+        typeface?.let { FontFamily(it) } ?: FontFamily.SansSerif
+    }
+
+    Text(
+        text = text,
+        modifier = modifier,
+        color = color,
+        maxLines = maxLines,
+        overflow = TextOverflow.Ellipsis,
+        style = style.copy(
+            fontFamily = composedFamily,
+            fontSize = fontSize,
+            lineHeight = lineHeight,
+        ),
+    )
+}
