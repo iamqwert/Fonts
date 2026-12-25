@@ -96,4 +96,11 @@
     <string name="refresh">刷新</string>
     <string name="error_load_metadata">目录刷新失败</string>
     <string name="last_updated">更新于 %1$s</string>
+    <string name="toggle_word_wrap">切换自动换行</string>
+    <string name="expand_code">展开全部（%1$d 行）</string>
+    <string name="collapse_code">收起代码</string>
+    <string name="icon_set_symbols">Material Symbols</string>
+    <string name="icon_set_icons">Material Icons</string>
+    <string name="icon_sort_popular">最受欢迎</string>
+    <string name="icon_sort_name">按名称</string>
 </resources>

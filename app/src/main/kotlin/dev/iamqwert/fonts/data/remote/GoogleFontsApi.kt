@@ -138,6 +138,11 @@ class GoogleFontsApi(
                 ?.mapNotNull { it.jsonPrimitive.content }
                 .orEmpty()
 
+            val supportsMaterialIcons = !unsupported.contains("Material Icons") ||
+                !unsupported.contains("Material Icons Outlined") ||
+                !unsupported.contains("Material Icons Round") ||
+                !unsupported.contains("Material Icons Sharp")
+
             SymbolIconItem(
                 name = name,
                 codepoint = codepoint,
@@ -145,6 +150,7 @@ class GoogleFontsApi(
                 popularity = obj["popularity"]?.jsonPrimitive?.intOrNull ?: 0,
                 categories = categories,
                 tags = tags,
+                isMaterialIcon = supportsMaterialIcons,
             )
         }.sortedByDescending { it.popularity }
 
@@ -166,31 +172,32 @@ class GoogleFontsApi(
         previewText: String? = null,
     ): String? = withContext(Dispatchers.IO) {
         val encodedFamily = URLEncoder.encode(family, Charsets.UTF_8.name())
-        val query = buildString {
-            append("https://fonts.googleapis.com/css2?family=")
+        val encodedText = previewText?.takeIf { it.isNotBlank() }?.let {
+            URLEncoder.encode(it.take(120), Charsets.UTF_8.name())
+        }
+        val textParam = if (encodedText != null) "&text=$encodedText" else ""
+        val primaryQuery = buildString {
+            append(CSS2_BASE_URL)
             append(encodedFamily)
             if (italic) {
                 append(":ital,wght@1,").append(weight.coerceIn(100, 900))
             } else {
                 append(":wght@").append(weight.coerceIn(100, 900))
             }
-            if (!previewText.isNullOrBlank()) {
-                val subset = URLEncoder.encode(previewText.take(120), Charsets.UTF_8.name())
-                append("&text=").append(subset)
-            }
+            append(textParam)
         }
-        val css = runCatching { getString(query, userAgent = TTF_USER_AGENT) }.getOrNull()
-            ?: if (weight != 400 || italic) {
+        val css = runCatching { getString(primaryQuery, userAgent = TTF_USER_AGENT) }.getOrNull()
+            ?: runCatching {
+                getString("$CSS2_BASE_URL$encodedFamily$textParam", userAgent = TTF_USER_AGENT)
+            }.getOrNull()
+            ?: if (encodedText != null) {
                 runCatching {
-                    getString(
-                        "https://fonts.googleapis.com/css2?family=$encodedFamily",
-                        userAgent = TTF_USER_AGENT,
-                    )
+                    getString("$CSS2_BASE_URL$encodedFamily", userAgent = TTF_USER_AGENT)
                 }.getOrNull()
             } else null
 
         if (css == null) return@withContext null
-        TTF_URL_REGEX.find(css)?.groupValues?.getOrNull(1)
+        extractFontUrl(css)
     }
 
     /**
@@ -286,8 +293,15 @@ class GoogleFontsApi(
     companion object {
         const val FONTS_METADATA_URL = "https://fonts.google.com/metadata/fonts"
         const val ICONS_METADATA_URL = "https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true"
+        private const val CSS2_BASE_URL = "https://fonts.googleapis.com/css2?family="
         private const val TTF_USER_AGENT = "curl/7.68.0"
-        private val TTF_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+\.ttf)\)""")
+        // Matches both static .ttf URLs and dynamic &text= subset URLs without a .ttf suffix
+        private val TRUETYPE_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+)\)\s*format\('truetype'\)""")
+        private val ANY_GSTATIC_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+)\)""")
+
+        internal fun extractFontUrl(css: String): String? =
+            TRUETYPE_URL_REGEX.find(css)?.groupValues?.getOrNull(1)
+                ?: ANY_GSTATIC_URL_REGEX.find(css)?.groupValues?.getOrNull(1)
 
         fun defaultClient(): OkHttpClient = OkHttpClient.Builder()
             .connectTimeout(15, TimeUnit.SECONDS)

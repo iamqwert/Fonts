@@ -102,6 +102,7 @@ data class SymbolIconItem(
     val popularity: Int = 0,
     val categories: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val isMaterialIcon: Boolean = true,
 ) {
     val glyph: String get() = String(Character.toChars(codepoint))
     val codepointHex: String get() = codepoint.toString(16).uppercase().padStart(4, '0')
@@ -118,6 +119,16 @@ data class IconsCatalogPayload(
     val fetchedAtMillis: Long = 0L,
 )
 
+enum class IconSet {
+    MATERIAL_SYMBOLS,
+    MATERIAL_ICONS,
+}
+
+enum class IconSortOrder {
+    POPULAR,
+    NAME,
+}
+
 enum class IconViewMode {
     COMPACT_GRID,
     GRID,
@@ -126,7 +137,9 @@ enum class IconViewMode {
 
 data class IconFilterState(
     val query: String = "",
+    val iconSet: IconSet = IconSet.MATERIAL_SYMBOLS,
     val style: SymbolStyle = SymbolStyle.OUTLINED,
+    val sortOrder: IconSortOrder = IconSortOrder.POPULAR,
     val selectedCategory: String? = null,
     val axes: SymbolAxes = SymbolAxes(),
     val viewMode: IconViewMode = IconViewMode.GRID,

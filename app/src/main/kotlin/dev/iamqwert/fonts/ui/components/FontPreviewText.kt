@@ -17,6 +17,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.data.cache.TypefaceCache
+import kotlinx.coroutines.delay
 
 @Composable
 fun FontPreviewText(
@@ -32,17 +33,23 @@ fun FontPreviewText(
     style: TextStyle = LocalTextStyle.current,
     useMenuSubset: Boolean = true,
 ) {
-    val subsetHint = if (useMenuSubset) null else text
-    var typeface by remember(family, weight, subsetHint) {
+    val subsetHint = if (useMenuSubset || text.all { it.code < 128 }) null else text
+    var typeface by remember(family, weight) {
         mutableStateOf<Typeface?>(null)
     }
 
     LaunchedEffect(family, weight, subsetHint) {
-        typeface = typefaceCache.getPreviewTypeface(
+        if (subsetHint != null) {
+            delay(250)
+        }
+        val loaded = typefaceCache.getPreviewTypeface(
             family = family,
             weight = weight,
             previewText = subsetHint,
         )
+        if (loaded != null) {
+            typeface = loaded
+        }
     }
 
     val composedFamily = remember(typeface) {

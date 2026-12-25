@@ -102,13 +102,24 @@ class TypefaceCache(
 
     /**
      * Loads a lightweight preview Typeface (optionally subsetted to sample text) for list/grid cards.
+     * Pure ASCII text reuses the default full static TTF directly so typing updates instantly without refetching.
      */
     suspend fun getPreviewTypeface(
         family: String,
         weight: Int = 400,
         previewText: String? = null,
     ): Typeface? {
-        val sampleKey = if (previewText.isNullOrBlank()) "menu" else sha1(previewText.take(48))
+        val normalizedSubset = previewText
+            ?.takeIf { text -> text.isNotBlank() && text.any { it.code >= 128 } }
+            ?.asSequence()
+            ?.filterNot { it.isWhitespace() }
+            ?.distinct()
+            ?.sorted()
+            ?.take(64)
+            ?.joinToString("")
+            ?.takeIf { it.isNotEmpty() }
+
+        val sampleKey = if (normalizedSubset == null) "menu" else sha1(normalizedSubset)
         val cacheKey = "prev:${family.lowercase()}:$weight:$sampleKey"
         memoryFonts.get(cacheKey)?.let { return it }
 
@@ -118,7 +129,7 @@ class TypefaceCache(
         }
 
         val mutex = fontMutexes.getOrPut(cacheKey) { Mutex() }
-        return mutex.withLock {
+        val loaded = mutex.withLock {
             memoryFonts.get(cacheKey)?.let { return@withLock it }
             if (file.exists() && file.length() > 500L) {
                 return@withLock buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
@@ -128,12 +139,17 @@ class TypefaceCache(
                     family = family,
                     weight = weight,
                     italic = false,
-                    previewText = previewText?.takeIf { it.isNotBlank() },
+                    previewText = normalizedSubset,
                 ) ?: return@withPermit null
                 val ok = api.downloadToFile(url, file)
                 if (!ok) return@withPermit null
                 buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
             }
+        }
+        return loaded ?: if (normalizedSubset != null) {
+            getPreviewTypeface(family = family, weight = weight, previewText = null)
+        } else {
+            null
         }
     }
 

@@ -9,6 +9,8 @@ import dev.iamqwert.fonts.data.cache.SymbolFontStatus
 import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.data.model.BagIconItem
 import dev.iamqwert.fonts.data.model.IconFilterState
+import dev.iamqwert.fonts.data.model.IconSet
+import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconViewMode
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.model.SymbolAxes
@@ -74,17 +76,22 @@ class IconsViewModel(
     ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag) ->
         val q = f.query.trim().lowercase()
         val filtered = catalog.icons.filter { icon ->
+            val setOk = f.iconSet == IconSet.MATERIAL_SYMBOLS || icon.isMaterialIcon
             val catOk = f.selectedCategory == null || icon.categories.contains(f.selectedCategory)
             val queryOk = q.isEmpty() ||
                 icon.name.contains(q) ||
                 icon.displayTitle.lowercase().contains(q) ||
                 icon.tags.any { it.lowercase().contains(q) } ||
                 icon.codepointHex.lowercase().contains(q)
-            catOk && queryOk
+            setOk && catOk && queryOk
+        }
+        val sorted = when (f.sortOrder) {
+            IconSortOrder.POPULAR -> filtered.sortedByDescending { it.popularity }
+            IconSortOrder.NAME -> filtered.sortedBy { it.name }
         }
         IconsUiState(
             filter = f,
-            icons = filtered,
+            icons = sorted,
             totalCount = catalog.icons.size,
             categories = catalog.categories,
             isRefreshing = refreshing,
@@ -107,6 +114,14 @@ class IconsViewModel(
 
     fun setQuery(query: String) {
         filter.update { it.copy(query = query) }
+    }
+
+    fun setIconSet(iconSet: IconSet) {
+        filter.update { it.copy(iconSet = iconSet) }
+    }
+
+    fun setSortOrder(order: IconSortOrder) {
+        filter.update { it.copy(sortOrder = order) }
     }
 
     fun setStyle(style: SymbolStyle) {

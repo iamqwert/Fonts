@@ -39,6 +39,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.ButtonGroupDefaults
@@ -74,6 +75,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.cache.SymbolFontStatus
+import dev.iamqwert.fonts.data.model.IconSet
+import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconViewMode
 import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolIconItem
@@ -173,7 +176,58 @@ fun IconsScreen(
                         }
                     }
 
-                    Spacer(Modifier.height(10.dp))
+                    Spacer(Modifier.height(8.dp))
+
+                    // Icon Set (Material Symbols / Material Icons) + Sort (Most popular / Name)
+                    LazyRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        item(key = "set_symbols") {
+                            FilterChip(
+                                selected = state.filter.iconSet == IconSet.MATERIAL_SYMBOLS,
+                                onClick = { viewModel.setIconSet(IconSet.MATERIAL_SYMBOLS) },
+                                label = { Text(stringResource(R.string.icon_set_symbols)) },
+                                shape = CircleShape,
+                            )
+                        }
+                        item(key = "set_icons") {
+                            FilterChip(
+                                selected = state.filter.iconSet == IconSet.MATERIAL_ICONS,
+                                onClick = { viewModel.setIconSet(IconSet.MATERIAL_ICONS) },
+                                label = { Text(stringResource(R.string.icon_set_icons)) },
+                                shape = CircleShape,
+                            )
+                        }
+                        item(key = "sort_toggle") {
+                            val isNameSort = state.filter.sortOrder == IconSortOrder.NAME
+                            FilterChip(
+                                selected = isNameSort,
+                                onClick = {
+                                    viewModel.setSortOrder(
+                                        if (isNameSort) IconSortOrder.POPULAR else IconSortOrder.NAME,
+                                    )
+                                },
+                                leadingIcon = {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Sort,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                },
+                                label = {
+                                    Text(
+                                        stringResource(
+                                            if (isNameSort) R.string.icon_sort_name else R.string.icon_sort_popular,
+                                        ),
+                                    )
+                                },
+                                shape = CircleShape,
+                            )
+                        }
+                    }
+
+                    Spacer(Modifier.height(4.dp))
 
                     // Axes toggle chip + count + view mode segmented buttons
                     Row(
@@ -532,7 +586,11 @@ fun SymbolAxesPanel(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(stringResource(R.string.axis_fill), style = MaterialTheme.typography.bodyMedium)
+                Text(
+                    text = stringResource(R.string.axis_fill),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
                 Switch(
                     checked = axes.fill >= 0.5f,
                     onCheckedChange = { checked ->
@@ -590,9 +648,18 @@ private fun AxisSliderRow(
         Row(
             modifier = Modifier.fillMaxWidth(),
             horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-            Text(valueText, style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = valueText,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
         }
         ExpressiveSlider(
             value = value,

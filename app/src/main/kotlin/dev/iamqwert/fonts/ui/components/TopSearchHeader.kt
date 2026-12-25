@@ -5,7 +5,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
-import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,21 +50,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
-import dev.iamqwert.fonts.ui.theme.BrandBlue
-import dev.iamqwert.fonts.ui.theme.BrandGreen
-import dev.iamqwert.fonts.ui.theme.BrandRed
-import dev.iamqwert.fonts.ui.theme.BrandYellow
 
 @Composable
 fun TopSearchHeader(
@@ -101,12 +94,12 @@ fun TopSearchHeader(
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .padding(horizontal = 16.dp, vertical = 10.dp),
+            .padding(start = 12.dp, end = 4.dp, top = 10.dp, bottom = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         // Brand emblem inspired by Google Fonts geometry
-        FontsBrandMark(modifier = Modifier.size(30.dp))
+        FontsBrandMark(modifier = Modifier.size(28.dp))
 
         // Pill Search Bar
         Row(
@@ -170,35 +163,44 @@ fun TopSearchHeader(
             }
         }
 
-        // Theme cycle icon button
-        IconButton(onClick = onToggleTheme) {
-            val icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode
-            Icon(
-                imageVector = icon,
-                contentDescription = stringResource(R.string.theme_toggle),
-                tint = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-
-        // Selection Bag button with animated count badge
-        IconButton(onClick = onOpenBag) {
-            BadgedBox(
-                badge = {
-                    if (bagCount > 0) {
-                        Badge(
-                            containerColor = MaterialTheme.colorScheme.primary,
-                            contentColor = MaterialTheme.colorScheme.onPrimary,
-                        ) {
-                            Text(if (bagCount > 99) "99+" else bagCount.toString())
-                        }
-                    }
-                },
+        // Trailing action icons grouped with standard compact M3 spacing
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            IconButton(
+                onClick = onToggleTheme,
+                modifier = Modifier.size(40.dp),
             ) {
+                val icon = if (isDarkTheme) Icons.Rounded.LightMode else Icons.Rounded.DarkMode
                 Icon(
-                    imageVector = Icons.Rounded.ShoppingBag,
-                    contentDescription = stringResource(R.string.selection_bag),
+                    imageVector = icon,
+                    contentDescription = stringResource(R.string.theme_toggle),
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    modifier = Modifier.size(22.dp),
                 )
+            }
+
+            IconButton(
+                onClick = onOpenBag,
+                modifier = Modifier.size(40.dp),
+            ) {
+                BadgedBox(
+                    badge = {
+                        if (bagCount > 0) {
+                            Badge(
+                                containerColor = MaterialTheme.colorScheme.primary,
+                                contentColor = MaterialTheme.colorScheme.onPrimary,
+                            ) {
+                                Text(if (bagCount > 99) "99+" else bagCount.toString())
+                            }
+                        }
+                    },
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.ShoppingBag,
+                        contentDescription = stringResource(R.string.selection_bag),
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
         }
     }
@@ -228,44 +230,9 @@ fun ClearFocusOnImeDismissEffect(isFocused: Boolean) {
 
 @Composable
 fun FontsBrandMark(modifier: Modifier = Modifier) {
-    Canvas(modifier = modifier) {
-        val w = size.width
-        val h = size.height
-        // Coral dot
-        drawCircle(
-            color = BrandRed,
-            radius = w * 0.12f,
-            center = Offset(w * 0.22f, h * 0.30f),
-        )
-        // Yellow slant stroke
-        val yellowPath = Path().apply {
-            moveTo(w * 0.15f, h * 0.88f)
-            lineTo(w * 0.45f, h * 0.14f)
-            lineTo(w * 0.62f, h * 0.14f)
-            lineTo(w * 0.32f, h * 0.88f)
-            close()
-        }
-        drawPath(yellowPath, color = BrandYellow)
-        // Blue stem
-        drawRoundRect(
-            color = BrandBlue,
-            topLeft = Offset(w * 0.52f, h * 0.14f),
-            size = Size(w * 0.16f, h * 0.74f),
-            cornerRadius = CornerRadius(w * 0.04f, w * 0.04f),
-        )
-        // Green top semicircle
-        val greenPath = Path().apply {
-            moveTo(w * 0.68f, h * 0.14f)
-            cubicTo(w * 0.90f, h * 0.14f, w * 0.92f, h * 0.51f, w * 0.68f, h * 0.51f)
-            close()
-        }
-        drawPath(greenPath, color = BrandGreen)
-        // Deeper blue lower semicircle
-        val blueBowl = Path().apply {
-            moveTo(w * 0.68f, h * 0.51f)
-            cubicTo(w * 0.94f, h * 0.51f, w * 0.96f, h * 0.88f, w * 0.68f, h * 0.88f)
-            close()
-        }
-        drawPath(blueBowl, color = BrandBlue)
-    }
+    Image(
+        painter = painterResource(R.drawable.ic_brand_family),
+        contentDescription = null,
+        modifier = modifier,
+    )
 }

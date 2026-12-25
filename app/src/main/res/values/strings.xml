@@ -96,4 +96,11 @@
     <string name="refresh">Refresh</string>
     <string name="error_load_metadata">Could not refresh catalog</string>
     <string name="last_updated">Updated %1$s</string>
+    <string name="toggle_word_wrap">Toggle line wrap</string>
+    <string name="expand_code">Show all (%1$d lines)</string>
+    <string name="collapse_code">Collapse</string>
+    <string name="icon_set_symbols">Material Symbols</string>
+    <string name="icon_set_icons">Material Icons</string>
+    <string name="icon_sort_popular">Most popular</string>
+    <string name="icon_sort_name">Name</string>
 </resources>

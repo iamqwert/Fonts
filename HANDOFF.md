@@ -17,7 +17,7 @@
 | 视觉规范 | 严格 Edge-to-Edge、Material 3 Expressive、Dynamic Color（含深/浅色手动切换）、Predictive Back、触感反馈 |
 | 语言 | 中英双语跟随系统（`values/strings.xml` + `values-zh-rCN/strings.xml`），字体名与技术术语保留英文 |
 | SDK | `minSdk 33` / `targetSdk 37` / `compileSdk 37.2` |
-| 桌面图标 | 自适应图标（彩色几何前景 + Material You 单色 `monochrome` 层） |
+| 桌面图标 | 自适应图标（Material Symbols `brand_family` 谷歌四色前景 + Material You 单色 `monochrome` 层，顶栏同步复用 `ic_brand_family.xml`） |
 
 ## 2. 技术栈与当前版本（最新稳定版）
 
@@ -79,7 +79,7 @@ app/src/main/
 │       │   ├── StatusBarProtection.kt    # 状态栏渐变保护层
 │       │   ├── SymbolGlyph.kt            # nativeCanvas + Variable TTF 实时渲染 Material Symbols
 │       │   ├── FontPreviewText.kt        # 异步加载真实 TTF 预览文本
-│       │   └── CodeSnippetCard.kt        # 等宽代码卡片 + 一键复制 + 触感反馈
+│       │   └── CodeSnippetCard.kt        # Material 3 Expressive 代码卡片（换行开关、8 行折叠展开、一键复制、自由选中）
 │       ├── icons/                        # IconsViewModel.kt, IconsScreen.kt, IconDetailSheet.kt
 │       ├── fonts/                        # FontsViewModel.kt, FontsScreen.kt, FontDetailScreen.kt
 │       └── bag/                          # BagViewModel.kt, BagScreen.kt
@@ -87,7 +87,7 @@ app/src/main/
     ├── values/strings.xml                # 英文
     ├── values-zh-rCN/strings.xml         # 简体中文
     ├── values/themes.xml
-    ├── drawable/ic_launcher_{background,foreground,monochrome}.xml
+    ├── drawable/ic_brand_family.xml & ic_launcher_{background,foreground,monochrome}.xml
     ├── mipmap-anydpi-v26/ic_launcher{,_round}.xml
     └── xml/file_paths.xml                # FileProvider 共享目录 (cache/exports, cache/fonts)
 app/src/test/kotlin/dev/iamqwert/fonts/
@@ -100,18 +100,19 @@ app/src/test/kotlin/dev/iamqwert/fonts/
    - Fonts 元数据：`https://fonts.google.com/metadata/fonts`（实测 1,961 款字体）。**默认排序必须使用 `defaultSort` 升序**（不是 `trending` 升序，否则 `Playwrite` 指南字体会排在 `Roboto` 前面）。
    - Icons 元数据：`https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true`（实测 3,949 个图标，响应开头带 XSSI 前缀 `)]}'\n`，已用 `stripXssiPrefix` 去除）。
    - Material Symbols 可变 TTF：从 `google/material-design-icons` GitHub `variablefont/` 下载并缓存在 `cacheDir/symbols/`（Outlined ~10.7MB / Rounded ~15.2MB / Sharp ~8.9MB）。
-   - Google Fonts 静态 TTF 预览：请求 `fonts.googleapis.com/css2?...` 时必须携带非 WOFF2 `User-Agent`（当前使用 `curl/7.68.0`），服务端会返回 `.ttf` 直链；详情页优先从 `google/fonts` GitHub `ofl/apache/ufl` 下载完整可变 `.ttf` 以支持实时轴拖动。
+   - Google Fonts 静态 TTF 预览：请求 `fonts.googleapis.com/css2?...` 时必须携带非 WOFF2 `User-Agent`（当前使用 `curl/7.68.0`），`extractFontUrl` 匹配 `format('truetype')` 与无 `.ttf` 后缀的动态 `&text=` 子集直链；纯 ASCII 自定义预览复用缓存基础 TTF，非 ASCII 自动去重防抖拉取子集并回退基础 TTF；详情页优先从 `google/fonts` GitHub `ofl/apache/ufl` 下载完整可变 `.ttf` 以支持实时轴拖动。
    - Material Symbols 静态 SVG：`https://fonts.gstatic.com/s/i/short-term/release/materialsymbols{style}/{name}/{axes}/{size}px.svg`
      - `wght=400`、`GRAD=0`、`FILL=0` **必须省略**（全默认时用 `default`）；负数 `GRAD` 用 `gradN25` / `gradN50`。
      - SVG `viewBox` 为 `0 -960 960 960`（负 `minY`），`CodeGenerators` 已自动包裹 `translateY="960"` / `group(translationY = 960f)`，否则导出图标会裁切不可见。
 2. **Material 3 `1.5.0` / Compose BOM `2026.12.00` API 与布局约定（零编译警告）**：
    - `Slider` 使用 `ExpressiveSlider`（内部使用 `rememberSliderState(value, steps, trackRange = valueRange)`，**参数名是 `trackRange` 不是 `valueRange`**）。
    - `ModalBottomSheet` 状态使用 `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))`。
-   - `TopSearchHeader`、`FontsScreen`（自定义预览文案）与 `FontDetailScreen`（样张输入）均已迁移至 `TextFieldState` 重载；`FontsViewModel` 已与 `PreferencesStore.previewText` 双向持久化绑定（250ms 防抖保存）。
+   - `TopSearchHeader`、`FontsScreen`（自定义预览文案）与 `FontDetailScreen`（样张输入）均已迁移至 `TextFieldState` 重载，并接入 `ClearFocusOnImeDismissEffect`（IME 收起自动失焦，避免切回前台误弹键盘）；`FontsViewModel` 已与 `PreferencesStore.previewText` 双向持久化绑定（250ms 防抖保存）。
+   - `IconsScreen` 支持 **Material Symbols / Material Icons** 风格集切换与 **最受欢迎 / 名称** 排序（基于 `unsupported_families` 解析）；可变轴面板单段顺滑折叠，轴标签统一使用 `bodyMedium`。
    - 宽屏（`>= 600.dp`）支持双栏布局：`IconsScreen` 右侧嵌入 `380.dp` `IconDetailContent` 侧栏，`Navigation` + `FontDetailScreen(isEmbeddedPane = true)` 右侧嵌入 `420.dp` 字体详情侧栏；窄屏保持 `ModalBottomSheet` / Navigation 3 路由入栈。
    - `IconDetailContent` 支持自定义 PNG 导出尺寸（`256 / 512 / 1024px`）与 6 组色板（黑/白/主题主色/品牌蓝红绿），预览与导出着色联动。
    - `FontDetailScreen` 样张 `lineHeight` 为 `specimenSizeSp * 1.38f`，避免手写/花体字体上下指南线重叠。
-   - `TopSearchHeader` 的主题切换图标接收解析后的 `isDarkTheme: Boolean`（而非 `ThemeMode`），确保 `SYSTEM` 深色模式下正确显示太阳图标。
+   - `TopSearchHeader` 的主题切换图标接收解析后的 `isDarkTheme: Boolean`（而非 `ThemeMode`），右侧图标采用紧凑 M3 排版。
 3. **R8 与 JDK 27 静音配置**：
    - `app/proguard-rules.pro` 已配置 `kotlinx-serialization` 模型、Navigation 3 `@Serializable` 路由键及 OkHttp/Okio 可选依赖保持规则。
    - `gradle.properties`（`org.gradle.jvmargs`）与 `gradlew.bat` / `gradlew`（`DEFAULT_JVM_OPTS`）均已添加 `--enable-native-access=ALL-UNNAMED`，消除 JDK 24+ 下 Gradle `native-platform` 的受限方法警告。
