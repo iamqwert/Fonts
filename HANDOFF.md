@@ -9,8 +9,8 @@
 
 | 项目 | 值 |
 | --- | --- |
-| 应用名称 | `Fonts` |
-| 包名 / `applicationId` | `dev.iamqwert.fonts` |
+| 应用名称 | `Fonts`（Debug 变体：`Fonts Debug`） |
+| 包名 / `applicationId` | `dev.iamqwert.fonts`（Debug 变体：`dev.iamqwert.fonts.debug`，可与 Release 共存） |
 | 默认启动页 | **Icons**（对应 Google Fonts Icons） |
 | 核心模块 | `Icons`（Material Symbols / Material Icons）、`Fonts`（Google Fonts + 并排对比）、`Knowledge`（离线双语排版指南/术语/FAQ）、`Library`（收藏与浏览历史）、`Selection Bag`（购物袋） |
 | 导航布局 | 手机竖屏：悬浮胶囊三 Tab 底栏（`Icons` / `Fonts` / `Knowledge`）+ 固定顶部搜索栏、主题切换、收藏与带角标购物袋图标；大屏/横屏（`>= 600.dp`）：`NavigationRail` + 双栏详情 |
@@ -35,6 +35,7 @@
 - **Core KTX**: `1.20.0`
 - **Activity Compose**: `1.13.1`
 - **DataStore Preferences**: `1.3.0`
+- **ProfileInstaller**: `1.4.1`（配合 `app/src/main/baseline-prof.txt` 自动编译进 Release `baseline.prof`）
 - **Coroutines**: `1.11.0`
 - **kotlinx-serialization-json**: `1.13.0`
 - **OkHttp**: `5.5.1`（`response.body` 为非空 `ResponseBody`）
@@ -83,13 +84,15 @@ app/src/main/
 │       │   ├── TopSearchHeader.kt        # 固定顶部搜索栏（TextFieldState + 品牌标识 + 主题切换 + 收藏 + 角标购物袋）
 │       │   ├── StatusBarProtection.kt    # 状态栏渐变保护层
 │       │   ├── SymbolGlyph.kt            # nativeCanvas + Variable TTF 无闪烁实时渲染（保留上一帧 Typeface）
-│       │   ├── FontPreviewText.kt        # 异步加载真实 TTF 预览文本
-│       │   └── CodeSnippetCard.kt        # Material 3 Expressive 代码卡片（换行开关、8 行折叠展开、一键复制、自由选中）
-│       ├── icons/                        # IconsViewModel.kt, IconsScreen.kt, IconDetailSheet.kt
+│       │   ├── FontPreviewText.kt        # 同步内存首帧命中 + 异步加载真实 TTF 预览文本
+│       │   ├── SharedTransitionLocals.kt # Navigation 3 共享元素转场作用域与 sharedFontTitle 修饰符
+│       │   └── CodeSnippetCard.kt        # Material 3 Expressive 代码卡片（统一容器描边、换行开关、折叠展开、一键复制）
+│       ├── icons/                        # IconsViewModel.kt, IconsScreen.kt, IconDetailSheet.kt（顶部固定自适应预览）
 │       ├── fonts/                        # FontsViewModel.kt, FontsScreen.kt, FontDetailScreen.kt, FontCompareScreen.kt, NotoScreen.kt
 │       ├── knowledge/                    # KnowledgeScreen.kt (Guides / Glossary / FAQ + Article Sheet)
 │       ├── library/                      # LibraryViewModel.kt, LibraryScreen.kt
 │       └── bag/                          # BagViewModel.kt, BagScreen.kt
+├── baseline-prof.txt                     # Release AOT 基准配置文件
 └── res/
     ├── values/ & values-zh-rCN/          # strings.xml 中英双语
     ├── values/ & values-night/           # themes.xml, colors.xml (深/浅色原生 SplashScreen)
@@ -97,16 +100,10 @@ app/src/main/
     ├── drawable/ic_brand_family.xml, ic_launcher_*.xml & ic_shortcut_*.xml
     ├── mipmap-anydpi-v26/ic_launcher{,_round}.xml
     └── xml/{file_paths,shortcuts,data_extraction_rules}.xml
-app/src/test/kotlin/dev/iamqwert/fonts/
-├── CodeGeneratorsTest.kt                 # SymbolAxes URL 段、负 viewBox 偏移、ImageVector DSL、Web link 单测
-├── FontCompareTest.kt                    # 多字体并排对比状态单测
-├── LibraryStateTest.kt                   # 收藏与浏览历史状态单测
-├── KnowledgeCatalogTest.kt               # 双语 Knowledge 目录与搜索过滤单测
-├── NotoCatalogTest.kt                    # Noto 书写系统目录与筛选匹配单测
-├── DeepLinkParserTest.kt                 # fonts.google.com 深度链接、快捷方式与路径穿越拦截单测
-├── GoogleFontsApiParsingTest.kt          # XSSI 剥离、TTF URL 提取与目录 JSON 解析单测
-├── CatalogFilterAndBagTest.kt            # 字体筛选计数、字重匹配与购物袋组合导出单测
-└── SecurityAndStabilityTest.kt           # 文件名清洗与非英语 Locale 可变轴格式单测
+app/src/debug/res/                        # Debug 变体独立桌面名 (Fonts Debug) 与 .debug 快捷方式
+app/src/test/kotlin/dev/iamqwert/fonts/   # 9 组本地单元测试（31 个用例）
+app/src/androidTest/kotlin/dev/iamqwert/fonts/
+└── MainFlowSmokeTest.kt                  # Compose UI 仪器冒烟测试（v2 API，双语自适应）
 ```
 
 ## 4. 关键技术细节（后续 Agent 必读）
@@ -142,11 +139,10 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
 
 - **P0 / P1 / P2 已全部完成并真机验收通过**：包含 MVP、双栏宽屏、Material Icons 5 变体、完整 Filters、多字体并排对比、收藏与浏览历史、Knowledge & FAQ、原生启动遮罩、Navigation 3 预测性返回、M3E 下拉刷新与全部 UX 细节修复。
 - **P3.1 Noto 全球多语言专题页已完成（`eb01674`）**：`NotoScreen` / `NotoCatalog` / `NotoRoute` 已以 Fonts 页二级入口接入，并附 `NotoCatalogTest`。
-- **Release 发版加固、原生体验与现代 Android 第一梯队已全部通过（30 个单元测试全绿，0 警告）**：
-  - `fonts.google.com` 深度链接接管 + 4 项桌面长按快捷方式（Icons / Fonts / Favorites / Bag）。
-  - 仅保留 `arm64-v8a` ABI；启用 Android 13+ 系统级应用内语言（`generateLocaleConfig = true` + `localeFilters`）与 Android 12+ `data_extraction_rules.xml`。
-  - 性能与冷启动：`FontsApp` 全量懒加载与 `TypefaceCache`/`MetadataCache` 构造函数零主线程 I/O、`FontPreviewText` 同步内存首帧命中、32 分片固定锁池、120 MB LRU 磁盘缓存上限；全仓状态收集统一升级为 `collectAsStateWithLifecycle()`。
-  - 安全性与稳定性：`usesCleartextTraffic="false"`、30 MB 下载上限、导出文件名清洗与 `canonicalPath` 校验、`Locale.US` 可变轴格式化、DataStore 损坏自动恢复、Repository `CancellationException` 放行与无障碍描述补齐。
+- **现代 Android 第一/二/三梯队（本地部分）与 UI/UX 优化已全部通过（31 个单测 + 仪器冒烟测试全绿，0 警告）**：
+  - 架构与规范：仅保留 `arm64-v8a`；Debug 变体独立 `.debug` 包名后缀（`Fonts Debug`，可与 Release 共存）；Android 13+ 系统级应用内语言（`generateLocaleConfig = true` + `localeFilters`）；Android 12+ `data_extraction_rules.xml`；严格本地 Lint 门禁；`profileinstaller` + `baseline-prof.txt` Release 预编译加速。
+  - 原生体验与动效：`fonts.google.com` 深度链接接管 + 4 项桌面快捷方式；Navigation 3 `SharedTransitionLayout` 字体标题共享元素转场；`IconDetailSheet` 顶部固定自适应图标预览；`CodeSnippetCard` 统一容器描边与 `CodeGenerators` 代码缩进修复。
+  - 性能、安全与稳定性：`FontsApp` 懒加载与零主线程冷启动 I/O、高频模型全量 `@Immutable`、全仓 `collectAsStateWithLifecycle()`、`FontPreviewText` 同步内存首帧命中、120 MB LRU 磁盘缓存、`usesCleartextTraffic="false"`、30 MB 下载上限、导出路径穿越防护、`Locale.US` 可变轴格式化与 DataStore 损坏自动恢复。
 
 ## 7. 待完成（v1.0.0 正式发版）
 
