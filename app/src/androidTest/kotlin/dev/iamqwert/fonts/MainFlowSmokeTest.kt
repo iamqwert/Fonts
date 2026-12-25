@@ -48,4 +48,32 @@ class MainFlowSmokeTest {
         composeRule.onNodeWithText(libraryDesc).assertIsDisplayed()
         composeRule.onNodeWithContentDescription(backDesc).performClick()
     }
+
+    @Test
+    fun fontsDetailNotoAndAboutDialogSmokeTest() {
+        val activity = composeRule.activity
+        val fontsTab = activity.getString(R.string.tab_fonts)
+        val notoTitle = activity.getString(R.string.noto_title)
+        val typeTester = activity.getString(R.string.type_tester)
+        val aboutDesc = activity.getString(R.string.about_and_storage)
+        val storageTitle = activity.getString(R.string.storage_section_title)
+        val closeLabel = activity.getString(R.string.close)
+        val backDesc = activity.getString(R.string.back)
+
+        // Open Storage & About dialog from brand mark and close it
+        composeRule.onNodeWithContentDescription(aboutDesc).performClick()
+        composeRule.onNodeWithText(storageTitle).assertIsDisplayed()
+        composeRule.onNodeWithText(closeLabel).performClick()
+
+        // Switch to Fonts tab and open Noto hub
+        composeRule.onNodeWithText(fontsTab).performClick()
+        composeRule.onNodeWithText(notoTitle).performClick()
+        composeRule.onNodeWithText(activity.getString(R.string.noto_hero_title)).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(backDesc).performClick()
+
+        // Open a baseline font detail screen and verify Type Tester
+        composeRule.onNodeWithText("Roboto").performClick()
+        composeRule.onNodeWithText(typeTester).assertIsDisplayed()
+        composeRule.onNodeWithContentDescription(backDesc).performClick()
+    }
 }
