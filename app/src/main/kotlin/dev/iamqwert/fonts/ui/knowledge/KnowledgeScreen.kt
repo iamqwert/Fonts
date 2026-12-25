@@ -24,11 +24,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Help
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
-import androidx.compose.material.icons.rounded.Help
 import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Spellcheck
 import androidx.compose.material3.ButtonGroupDefaults
@@ -140,7 +140,7 @@ fun KnowledgeScreen(
                 val tabs = listOf(
                     Triple(0, R.string.knowledge_tab_guides, Icons.Rounded.AutoStories),
                     Triple(1, R.string.knowledge_tab_glossary, Icons.Rounded.Spellcheck),
-                    Triple(2, R.string.knowledge_tab_faq, Icons.Rounded.Help),
+                    Triple(2, R.string.knowledge_tab_faq, Icons.AutoMirrored.Rounded.Help),
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -363,7 +363,6 @@ private fun FaqAccordionCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -395,10 +394,13 @@ private fun FaqAccordionCard(
             }
             AnimatedVisibility(
                 visible = expanded,
-                enter = expandVertically() + fadeIn(),
-                exit = shrinkVertically() + fadeOut(),
+                enter = expandVertically(expandFrom = Alignment.Top) + fadeIn(),
+                exit = shrinkVertically(shrinkTowards = Alignment.Top) + fadeOut(),
             ) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Column(
+                    modifier = Modifier.padding(top = 10.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
                     Text(
                         text = faq.answer,

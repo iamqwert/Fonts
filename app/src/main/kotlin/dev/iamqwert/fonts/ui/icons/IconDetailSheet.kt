@@ -261,7 +261,7 @@ fun IconDetailContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "${style.cssFamily} · ${icon.name} · U+${icon.codepointHex}",
+                    "${style.cssFamily} · U+${icon.codepointHex}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )

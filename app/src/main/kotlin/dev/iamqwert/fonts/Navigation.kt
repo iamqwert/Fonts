@@ -3,6 +3,10 @@ package dev.iamqwert.fonts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -39,6 +43,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
@@ -46,6 +51,7 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
+import androidx.navigationevent.NavigationEvent
 import dev.iamqwert.fonts.ui.bag.BagScreen
 import dev.iamqwert.fonts.ui.bag.BagViewModel
 import dev.iamqwert.fonts.ui.components.FloatingNavBar
@@ -99,6 +105,31 @@ fun MainNavigation(
         NavDisplay(
             backStack = backStack,
             onBack = { backStack.removeLastOrNull() },
+            transitionSpec = {
+                (slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { -it / 6 }) + fadeOut())
+            },
+            popTransitionSpec = {
+                (slideInHorizontally(initialOffsetX = { -it / 6 }) + fadeIn()) togetherWith
+                    (slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut())
+            },
+            predictivePopTransitionSpec = { swipeEdge ->
+                val origin = when (swipeEdge) {
+                    NavigationEvent.EDGE_LEFT -> TransformOrigin(0.85f, 0.5f)
+                    NavigationEvent.EDGE_RIGHT -> TransformOrigin(0.15f, 0.5f)
+                    else -> TransformOrigin.Center
+                }
+                val exitShift: (Int) -> Int = { width ->
+                    when (swipeEdge) {
+                        NavigationEvent.EDGE_RIGHT -> -width / 6
+                        else -> width / 6
+                    }
+                }
+                (scaleIn(initialScale = 0.94f) + fadeIn()) togetherWith
+                    (scaleOut(targetScale = 0.88f, transformOrigin = origin) +
+                        slideOutHorizontally(targetOffsetX = exitShift) +
+                        fadeOut())
+            },
             entryProvider = entryProvider {
                 entry<HomeRoute> {
                     var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }

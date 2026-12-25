@@ -39,6 +39,7 @@ data class IconsUiState(
     val isUsingBaseline: Boolean = true,
     val symbolStatus: SymbolFontStatus = SymbolFontStatus.Idle,
     val selectedIcon: SymbolIconItem? = null,
+    val selectedIconAxes: SymbolAxes = SymbolAxes(),
     val selectedIconSvg: String? = null,
     val isLoadingSvg: Boolean = false,
     val showAxesPanel: Boolean = false,
@@ -55,6 +56,7 @@ class IconsViewModel(
 
     private val filter = MutableStateFlow(IconFilterState())
     private val selectedIcon = MutableStateFlow<SymbolIconItem?>(null)
+    private val selectedIconAxes = MutableStateFlow(SymbolAxes())
     private val selectedIconSvg = MutableStateFlow<String?>(null)
     private val isLoadingSvg = MutableStateFlow(false)
     private val showAxesPanel = MutableStateFlow(false)
@@ -68,15 +70,22 @@ class IconsViewModel(
         Quad(catalog, refreshing, baseline, statuses)
     }
 
+    private val selectionFlow = combine(
+        selectedIcon,
+        selectedIconAxes,
+        selectedIconSvg,
+    ) { icon, axes, svg ->
+        Triple(icon, axes, svg)
+    }
+
     val uiState: StateFlow<IconsUiState> = combine(
         filter,
         catalogFlow,
-        selectedIcon,
-        selectedIconSvg,
+        selectionFlow,
         combine(isLoadingSvg, showAxesPanel, bagRepository.bagState, libraryRepository.libraryState) { loading, axesOpen, bag, library ->
             Quad(loading, axesOpen, bag, library)
         },
-    ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag, library) ->
+    ) { f, (catalog, refreshing, baseline, statuses), (selIcon, selAxes, selSvg), (loadingSvg, axesOpen, bag, library) ->
         val q = f.query.trim().lowercase()
         val filtered = catalog.icons.filter { icon ->
             val setOk = when (f.iconSet) {
@@ -104,6 +113,7 @@ class IconsViewModel(
             isUsingBaseline = baseline,
             symbolStatus = statuses[f.style] ?: SymbolFontStatus.Idle,
             selectedIcon = selIcon,
+            selectedIconAxes = selAxes,
             selectedIconSvg = selSvg,
             isLoadingSvg = loadingSvg,
             showAxesPanel = axesOpen,
@@ -130,7 +140,7 @@ class IconsViewModel(
             showAxesPanel.value = false
         }
         ensureSymbolFont(newStyle)
-        selectedIcon.value?.let { fetchSvgFor(it, newStyle, filter.value.axes) }
+        selectedIcon.value?.let { fetchSvgFor(it, newStyle, selectedIconAxes.value) }
     }
 
     fun setSortOrder(order: IconSortOrder) {
@@ -143,7 +153,7 @@ class IconsViewModel(
             showAxesPanel.value = false
         }
         ensureSymbolFont(style)
-        selectedIcon.value?.let { fetchSvgFor(it, style, filter.value.axes) }
+        selectedIcon.value?.let { fetchSvgFor(it, style, selectedIconAxes.value) }
     }
 
     fun setCategory(category: String?) {
@@ -164,6 +174,14 @@ class IconsViewModel(
 
     fun resetAxes() {
         filter.update { it.copy(axes = SymbolAxes()) }
+    }
+
+    fun updateSelectedIconAxes(axes: SymbolAxes) {
+        selectedIconAxes.value = axes
+    }
+
+    fun resetSelectedIconAxes() {
+        selectedIconAxes.value = SymbolAxes()
     }
 
     fun clearFilters() {
@@ -188,7 +206,9 @@ class IconsViewModel(
         selectedIconSvg.value = null
         if (icon != null) {
             val currentStyle = filter.value.style
-            fetchSvgFor(icon, currentStyle, filter.value.axes)
+            val initialAxes = filter.value.axes
+            selectedIconAxes.value = initialAxes
+            fetchSvgFor(icon, currentStyle, initialAxes)
             viewModelScope.launch {
                 libraryRepository.recordIconViewed(icon, currentStyle)
             }
@@ -205,7 +225,7 @@ class IconsViewModel(
 
     fun refreshSelectedSvg() {
         val icon = selectedIcon.value ?: return
-        fetchSvgFor(icon, filter.value.style, filter.value.axes)
+        fetchSvgFor(icon, filter.value.style, selectedIconAxes.value)
     }
 
     private fun fetchSvgFor(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes) {
@@ -221,13 +241,14 @@ class IconsViewModel(
 
     fun toggleIconInBag(icon: SymbolIconItem) {
         val f = filter.value
+        val axes = selectedIconAxes.value
         viewModelScope.launch {
             bagRepository.toggleIcon(
                 BagIconItem(
                     name = icon.name,
                     codepoint = icon.codepoint,
                     style = f.style,
-                    axes = f.axes,
+                    axes = axes,
                 ),
             )
         }
@@ -242,15 +263,17 @@ class IconsViewModel(
 
     suspend fun exportSvg(context: Context, icon: SymbolIconItem): Result<String> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
-        val suffix = if (f.style.isVariable) "_${f.axes.toStaticSvgAxisSegment()}" else ""
+        val axes = selectedIconAxes.value
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, axes, icon.version)
+        val suffix = if (f.style.isVariable) "_${axes.toStaticSvgAxisSegment()}" else ""
         val fileName = "${icon.name}_${f.style.name.lowercase()}$suffix.svg"
         return FileExporter.saveToDownloads(context, fileName, "image/svg+xml", svg.toByteArray(), "Fonts/Icons")
     }
 
     suspend fun exportVectorXml(context: Context, icon: SymbolIconItem): Result<String> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
+        val axes = selectedIconAxes.value
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, axes, icon.version)
         val xml = CodeGenerators.svgToVectorDrawableXml(svg)
         val fileName = "ic_${icon.name}_${f.style.name.lowercase()}.xml"
         return FileExporter.saveToDownloads(context, fileName, "application/xml", xml.toByteArray(), "Fonts/Icons")
@@ -263,7 +286,7 @@ class IconsViewModel(
         tintColor: Int = Color.BLACK,
     ): Result<String> {
         val f = filter.value
-        val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
+        val tf = typefaceCache.getSymbolTypeface(f.style, selectedIconAxes.value)
             ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
         val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = tintColor)
         val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
@@ -277,7 +300,7 @@ class IconsViewModel(
         tintColor: Int = Color.BLACK,
     ): Result<Unit> {
         val f = filter.value
-        val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
+        val tf = typefaceCache.getSymbolTypeface(f.style, selectedIconAxes.value)
             ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
         val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = tintColor)
         val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
@@ -286,7 +309,7 @@ class IconsViewModel(
 
     suspend fun shareSvg(context: Context, icon: SymbolIconItem): Result<Unit> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, selectedIconAxes.value, icon.version)
         val fileName = "${icon.name}_${f.style.name.lowercase()}.svg"
         return FileExporter.shareBytes(context, fileName, "image/svg+xml", svg.toByteArray())
     }

@@ -1,6 +1,11 @@
 package dev.iamqwert.fonts
 
+import android.animation.Animator
+import android.animation.AnimatorListenerAdapter
+import android.animation.ObjectAnimator
 import android.os.Bundle
+import android.view.View
+import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
@@ -19,6 +24,26 @@ import kotlinx.coroutines.launch
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        splashScreen.setOnExitAnimationListener { splashView ->
+            val fadeOut = ObjectAnimator.ofFloat(splashView, View.ALPHA, 1f, 0f)
+            val scaleX = ObjectAnimator.ofFloat(splashView, View.SCALE_X, 1f, 1.05f)
+            val scaleY = ObjectAnimator.ofFloat(splashView, View.SCALE_Y, 1f, 1.05f)
+            listOf(fadeOut, scaleX, scaleY).forEach { anim ->
+                anim.duration = 220L
+                anim.interpolator = DecelerateInterpolator()
+            }
+            fadeOut.addListener(
+                object : AnimatorListenerAdapter() {
+                    override fun onAnimationEnd(animation: Animator) {
+                        splashView.remove()
+                    }
+                },
+            )
+            fadeOut.start()
+            scaleX.start()
+            scaleY.start()
+        }
 
         enableEdgeToEdge()
         // Prevent system from painting an opaque/translucent scrim behind our immersive gesture bar

@@ -58,6 +58,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
+import androidx.compose.material3.pulltorefresh.rememberPullToRefreshState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -140,9 +142,18 @@ fun IconsScreen(
             )
         }
 
+        val pullRefreshState = rememberPullToRefreshState()
         PullToRefreshBox(
             isRefreshing = state.isRefreshing,
             onRefresh = { viewModel.refresh() },
+            state = pullRefreshState,
+            indicator = {
+                PullToRefreshDefaults.LoadingIndicator(
+                    state = pullRefreshState,
+                    isRefreshing = state.isRefreshing,
+                    modifier = Modifier.align(Alignment.TopCenter),
+                )
+            },
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth(),
@@ -561,16 +572,16 @@ fun IconsScreen(
                 IconDetailContent(
                     icon = selected,
                     style = state.filter.style,
-                    axes = state.filter.axes,
+                    axes = state.selectedIconAxes,
                     svg = state.selectedIconSvg,
                     isLoadingSvg = state.isLoadingSvg,
                     inBag = state.bag.containsIcon(selected.name, state.filter.style),
                     isFavorite = state.library.isIconFavorite(selected.name, state.filter.style),
                     typefaceCache = viewModel.typefaceCache,
-                    onAxesChange = { newAxes -> viewModel.updateAxes(newAxes) },
+                    onAxesChange = viewModel::updateSelectedIconAxes,
                     onAxesFinished = { viewModel.refreshSelectedSvg() },
                     onResetAxes = {
-                        viewModel.resetAxes()
+                        viewModel.resetSelectedIconAxes()
                         viewModel.refreshSelectedSvg()
                     },
                     onToggleBag = { viewModel.toggleIconInBag(selected) },
@@ -593,18 +604,16 @@ fun IconsScreen(
         IconDetailSheet(
             icon = selected,
             style = state.filter.style,
-            axes = state.filter.axes,
+            axes = state.selectedIconAxes,
             svg = state.selectedIconSvg,
             isLoadingSvg = state.isLoadingSvg,
             inBag = state.bag.containsIcon(selected.name, state.filter.style),
             isFavorite = state.library.isIconFavorite(selected.name, state.filter.style),
             typefaceCache = viewModel.typefaceCache,
-            onAxesChange = { newAxes ->
-                viewModel.updateAxes(newAxes)
-            },
+            onAxesChange = viewModel::updateSelectedIconAxes,
             onAxesFinished = { viewModel.refreshSelectedSvg() },
             onResetAxes = {
-                viewModel.resetAxes()
+                viewModel.resetSelectedIconAxes()
                 viewModel.refreshSelectedSvg()
             },
             onToggleBag = { viewModel.toggleIconInBag(selected) },
