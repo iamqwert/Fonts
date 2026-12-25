@@ -52,4 +52,14 @@ class CodeGeneratorsTest {
         val link = CodeGenerators.fontWebLink(fam, mapOf("wght" to 600f))
         assertTrue(link.contains("family=Open+Sans:wght@600"))
     }
+
+    @Test
+    fun svgToVectorDrawable_skipsFillNoneAndPreservesTwoToneAlpha() {
+        val svg = """<svg viewBox="0 0 24 24"><path d="M0 0h24v24H0V0z" fill="none"/><path d="M5 5h14v14H5z" opacity=".3"/><path d="M3 3h18v18H3z"/></svg>"""
+        val xml = CodeGenerators.svgToVectorDrawableXml(svg, 24)
+        assertTrue(!xml.contains("M0 0h24v24H0V0z"))
+        assertTrue(xml.contains("""android:fillAlpha="0.3""""))
+        assertTrue(xml.contains("""android:pathData="M3 3h18v18H3z""""))
+        assertEquals(SymbolStyle.ICONS_OUTLINED, SymbolStyle.OUTLINED.mappedTo(dev.iamqwert.fonts.data.model.IconSet.MATERIAL_ICONS))
+    }
 }

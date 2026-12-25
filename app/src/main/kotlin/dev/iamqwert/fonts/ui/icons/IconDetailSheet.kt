@@ -234,7 +234,7 @@ fun IconDetailContent(
             Column(modifier = Modifier.weight(1f)) {
                 Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
                 Text(
-                    "${style.displayName} · ${icon.name} · U+${icon.codepointHex}",
+                    "${style.cssFamily} · ${icon.name} · U+${icon.codepointHex}",
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -444,13 +444,15 @@ fun IconDetailContent(
             }
         }
 
-        // Live Variable Axes inside sheet
-        SymbolAxesPanel(
-            axes = axes,
-            onChange = onAxesChange,
-            onReset = onResetAxes,
-            onChangeFinished = onAxesFinished,
-        )
+        // Live Variable Axes inside sheet (Material Symbols only)
+        if (style.isVariable) {
+            SymbolAxesPanel(
+                axes = axes,
+                onChange = onAxesChange,
+                onReset = onResetAxes,
+                onChangeFinished = onAxesFinished,
+            )
+        }
 
         // Tags
         if (icon.tags.isNotEmpty()) {

@@ -121,11 +121,16 @@ class GoogleFontsApi(
                 ?.map { it.jsonPrimitive.content }
                 ?.toSet()
                 .orEmpty()
-            // Skip icons unsupported by all Material Symbols styles
-            if (unsupported.contains("Material Symbols Outlined") &&
-                unsupported.contains("Material Symbols Rounded") &&
-                unsupported.contains("Material Symbols Sharp")
-            ) {
+            val supportsMaterialSymbols = !unsupported.contains("Material Symbols Outlined") ||
+                !unsupported.contains("Material Symbols Rounded") ||
+                !unsupported.contains("Material Symbols Sharp")
+            val supportsMaterialIcons = !unsupported.contains("Material Icons") ||
+                !unsupported.contains("Material Icons Outlined") ||
+                !unsupported.contains("Material Icons Round") ||
+                !unsupported.contains("Material Icons Sharp") ||
+                !unsupported.contains("Material Icons Two Tone")
+
+            if (!supportsMaterialSymbols && !supportsMaterialIcons) {
                 return@mapNotNull null
             }
 
@@ -138,11 +143,6 @@ class GoogleFontsApi(
                 ?.mapNotNull { it.jsonPrimitive.content }
                 .orEmpty()
 
-            val supportsMaterialIcons = !unsupported.contains("Material Icons") ||
-                !unsupported.contains("Material Icons Outlined") ||
-                !unsupported.contains("Material Icons Round") ||
-                !unsupported.contains("Material Icons Sharp")
-
             SymbolIconItem(
                 name = name,
                 codepoint = codepoint,
@@ -150,6 +150,7 @@ class GoogleFontsApi(
                 popularity = obj["popularity"]?.jsonPrimitive?.intOrNull ?: 0,
                 categories = categories,
                 tags = tags,
+                isMaterialSymbol = supportsMaterialSymbols,
                 isMaterialIcon = supportsMaterialIcons,
             )
         }.sortedByDescending { it.popularity }
@@ -226,7 +227,7 @@ class GoogleFontsApi(
 
     suspend fun downloadSymbolVariableFont(style: SymbolStyle, destFile: File): Boolean =
         withContext(Dispatchers.IO) {
-            val url = "https://raw.githubusercontent.com/google/material-design-icons/master/variablefont/${style.githubFileName}"
+            val url = "https://raw.githubusercontent.com/google/material-design-icons/master/${style.githubPath}"
             downloadToFile(url, destFile)
         }
 
@@ -234,14 +235,25 @@ class GoogleFontsApi(
         iconName: String,
         style: SymbolStyle,
         axes: SymbolAxes,
+        version: Int = 1,
     ): String = withContext(Dispatchers.IO) {
-        val axisSeg = axes.toStaticSvgAxisSegment()
-        val sizePx = axes.nearestStaticOpsz()
-        val url = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/$axisSeg/${sizePx}px.svg"
-        runCatching { getString(url) }.getOrElse {
-            // Fallback to default 24px if a rare axis combination isn't pre-rendered
-            val fallbackUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
-            getString(fallbackUrl)
+        if (style.isVariable) {
+            val axisSeg = axes.toStaticSvgAxisSegment()
+            val sizePx = axes.nearestStaticOpsz()
+            val url = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/$axisSeg/${sizePx}px.svg"
+            runCatching { getString(url) }.getOrElse {
+                // Fallback to default 24px if a rare axis combination isn't pre-rendered
+                val fallbackUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
+                getString(fallbackUrl)
+            }
+        } else {
+            val primaryUrl = "https://fonts.gstatic.com/s/i/${style.gstaticSegment}/$iconName/v${version.coerceAtLeast(1)}/24px.svg"
+            runCatching { getString(primaryUrl) }.getOrElse {
+                val shortTermUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
+                runCatching { getString(shortTermUrl) }.getOrElse {
+                    getString("https://fonts.gstatic.com/s/i/${style.gstaticSegment}/$iconName/v1/24px.svg")
+                }
+            }
         }
     }
 

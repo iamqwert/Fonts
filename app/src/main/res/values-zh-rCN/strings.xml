@@ -36,6 +36,7 @@
     <string name="icons_count">%1$d 个图标</string>
     <string name="fonts_count">%1$d / %2$d 款字体</string>
     <string name="downloading_symbol_font">正在下载 Material Symbols 可变字体…</string>
+    <string name="downloading_icon_font">正在下载 Material Icons 字体…</string>
     <string name="symbol_font_ready">实时可变渲染已就绪</string>
     <string name="symbol_font_retry">重试下载</string>
     <string name="offline_banner">当前显示离线基线数据 · 下拉可刷新</string>

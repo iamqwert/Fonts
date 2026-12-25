@@ -42,7 +42,7 @@ class TypefaceCache(
 
     private val _symbolStatus = MutableStateFlow<Map<SymbolStyle, SymbolFontStatus>>(
         SymbolStyle.entries.associateWith { style ->
-            if (symbolFile(style).let { it.exists() && it.length() > 100_000L }) {
+            if (symbolFile(style).let { it.exists() && it.length() > MIN_ICON_FONT_BYTES }) {
                 SymbolFontStatus.Ready
             } else {
                 SymbolFontStatus.Idle
@@ -54,25 +54,25 @@ class TypefaceCache(
     fun symbolFile(style: SymbolStyle): File = File(symbolsDir, style.cacheFileName)
 
     fun getCachedSymbolTypeface(style: SymbolStyle, axes: SymbolAxes): Typeface? {
-        val key = "${style.name}:${axes.toQuantizedKey()}"
+        val key = symbolCacheKey(style, axes)
         return memorySymbols.get(key)
     }
 
     suspend fun ensureSymbolFontReady(style: SymbolStyle): File? = withContext(Dispatchers.IO) {
         val file = symbolFile(style)
-        if (file.exists() && file.length() > 100_000L) {
+        if (file.exists() && file.length() > MIN_ICON_FONT_BYTES) {
             updateSymbolStatus(style, SymbolFontStatus.Ready)
             return@withContext file
         }
         val mutex = symbolMutexes.getOrPut(style) { Mutex() }
         mutex.withLock {
-            if (file.exists() && file.length() > 100_000L) {
+            if (file.exists() && file.length() > MIN_ICON_FONT_BYTES) {
                 updateSymbolStatus(style, SymbolFontStatus.Ready)
                 return@withContext file
             }
             updateSymbolStatus(style, SymbolFontStatus.Downloading)
             val ok = api.downloadSymbolVariableFont(style, file)
-            if (ok && file.exists() && file.length() > 100_000L) {
+            if (ok && file.exists() && file.length() > MIN_ICON_FONT_BYTES) {
                 updateSymbolStatus(style, SymbolFontStatus.Ready)
                 file
             } else {
@@ -83,20 +83,27 @@ class TypefaceCache(
     }
 
     suspend fun getSymbolTypeface(style: SymbolStyle, axes: SymbolAxes): Typeface? {
-        val key = "${style.name}:${axes.toQuantizedKey()}"
+        val key = symbolCacheKey(style, axes)
         memorySymbols.get(key)?.let { return it }
 
         val file = ensureSymbolFontReady(style) ?: return null
         return withContext(Dispatchers.IO) {
             runCatching {
-                Typeface.Builder(file)
-                    .setFontVariationSettings(axes.toVariationSettings())
-                    .build()
+                if (style.isVariable) {
+                    Typeface.Builder(file)
+                        .setFontVariationSettings(axes.toVariationSettings())
+                        .build()
+                } else {
+                    Typeface.createFromFile(file)
+                }
             }.getOrNull()?.also { tf ->
                 memorySymbols.put(key, tf)
             }
         }
     }
+
+    private fun symbolCacheKey(style: SymbolStyle, axes: SymbolAxes): String =
+        if (style.isVariable) "${style.name}:${axes.toQuantizedKey()}" else "${style.name}:static"
 
     suspend fun getSymbolRawFile(style: SymbolStyle): File? = ensureSymbolFontReady(style)
 
@@ -221,5 +228,9 @@ class TypefaceCache(
     private fun sha1(text: String): String {
         val bytes = MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
         return bytes.take(6).joinToString("") { "%02x".format(it) }
+    }
+
+    private companion object {
+        const val MIN_ICON_FONT_BYTES = 50_000L
     }
 }

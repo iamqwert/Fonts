@@ -44,12 +44,12 @@ fun SymbolGlyph(
     tint: Color = LocalContentColor.current,
     fallbackLabel: String = "",
 ) {
-    val quantizedKey = axes.toQuantizedKey()
-    var typeface by remember(style, quantizedKey) {
+    val cacheKey = if (style.isVariable) axes.toQuantizedKey() else "static"
+    var typeface by remember(style, cacheKey) {
         mutableStateOf<Typeface?>(typefaceCache.getCachedSymbolTypeface(style, axes))
     }
 
-    LaunchedEffect(style, quantizedKey) {
+    LaunchedEffect(style, cacheKey) {
         if (typeface == null) {
             typeface = typefaceCache.getSymbolTypeface(style, axes)
         }

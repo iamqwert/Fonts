@@ -9,6 +9,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -30,6 +31,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -150,15 +152,18 @@ fun IconsScreen(
                 )
             }
 
-            // M3 Expressive Connected Toggle Group for Outlined / Rounded / Sharp
+            // M3 Expressive Connected Toggle Group: 3 styles for Material Symbols, 5 scrollable styles for Material Icons
             item(span = { GridItemSpan(maxLineSpan) }, key = "style_tabs") {
+                val availableStyles = SymbolStyle.stylesFor(state.filter.iconSet)
+                val isScrollable = availableStyles.size > 3
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
+                        .then(if (isScrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
                         .padding(horizontal = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    SymbolStyle.entries.forEachIndexed { index, style ->
+                    availableStyles.forEachIndexed { index, style ->
                         val selectedStyle = state.filter.style == style
                         ToggleButton(
                             checked = selectedStyle,
@@ -169,11 +174,11 @@ fun IconsScreen(
                                 }
                             },
                             modifier = Modifier
-                                .weight(1f)
+                                .then(if (!isScrollable) Modifier.weight(1f) else Modifier)
                                 .semantics { role = Role.RadioButton },
                             shapes = when (index) {
                                 0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                SymbolStyle.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                availableStyles.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
                                 else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },
                         ) {
@@ -187,7 +192,7 @@ fun IconsScreen(
                 }
             }
 
-            // Variable font download banner if needed
+            // Icon font download banner if needed
             if (state.symbolStatus is SymbolFontStatus.Downloading || state.symbolStatus is SymbolFontStatus.Error) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "symbol_status") {
                     Surface(
@@ -213,8 +218,10 @@ fun IconsScreen(
                                 Text(
                                     text = if (state.symbolStatus is SymbolFontStatus.Error) {
                                         stringResource(R.string.error_load_metadata)
-                                    } else {
+                                    } else if (state.filter.style.isVariable) {
                                         stringResource(R.string.downloading_symbol_font)
+                                    } else {
+                                        stringResource(R.string.downloading_icon_font)
                                     },
                                     style = MaterialTheme.typography.labelLarge,
                                 )
@@ -411,12 +418,14 @@ fun IconsScreen(
                                 }
                             }
 
-                            UtilityIconTile(
-                                icon = Icons.Rounded.Tune,
-                                contentDescription = stringResource(R.string.variable_axes),
-                                active = axesActive,
-                                onClick = { viewModel.toggleAxesPanel() },
-                            )
+                            if (state.filter.style.isVariable) {
+                                UtilityIconTile(
+                                    icon = Icons.Rounded.Tune,
+                                    contentDescription = stringResource(R.string.variable_axes),
+                                    active = axesActive,
+                                    onClick = { viewModel.toggleAxesPanel() },
+                                )
+                            }
 
                             val (densityIcon, nextViewMode, densityLabel) = when (state.filter.viewMode) {
                                 IconViewMode.LIST -> Triple(
@@ -447,9 +456,9 @@ fun IconsScreen(
                         }
                     }
 
-                    // Expandable live variable axes panel (spacing kept inside animated container for single-step collapse)
+                    // Expandable live variable axes panel (Material Symbols only; spacing inside container for single-step collapse)
                     AnimatedVisibility(
-                        visible = state.showAxesPanel,
+                        visible = state.showAxesPanel && state.filter.style.isVariable,
                         enter = expandVertically(
                             animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
                             expandFrom = Alignment.Top,

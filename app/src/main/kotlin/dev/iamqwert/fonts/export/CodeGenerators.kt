@@ -60,15 +60,24 @@ object CodeGenerators {
     }
 
     fun iconHtmlSnippet(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes): String {
-        val cssClass = "material-symbols-${style.displayName.lowercase()}"
         val familyEnc = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
-        val link = "https://fonts.googleapis.com/css2?family=$familyEnc:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
-        return """
-            <link rel="stylesheet" href="$link" />
-            <span class="$cssClass" style="font-variation-settings: ${axes.toVariationSettings()};">
-              ${icon.name}
-            </span>
-        """.trimIndent()
+        return if (style.isVariable) {
+            val link = "https://fonts.googleapis.com/css2?family=$familyEnc:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200"
+            """
+                <link rel="stylesheet" href="$link" />
+                <span class="${style.cssClass}" style="font-variation-settings: ${axes.toVariationSettings()};">
+                  ${icon.name}
+                </span>
+            """.trimIndent()
+        } else {
+            val link = "https://fonts.googleapis.com/css2?family=$familyEnc"
+            """
+                <link rel="stylesheet" href="$link" />
+                <span class="${style.cssClass}">
+                  ${icon.name}
+                </span>
+            """.trimIndent()
+        }
     }
 
     fun svgToVectorDrawableXml(svg: String, sizeDp: Int = 24): String {
@@ -79,12 +88,13 @@ object CodeGenerators {
         val minY = viewBox?.getOrNull(1) ?: 0f
         val vw = viewBox?.getOrNull(2) ?: 960f
         val vh = viewBox?.getOrNull(3) ?: 960f
-        val paths = PATH_D_REGEX.findAll(svg).map { it.groupValues[1] }.toList()
-        val pathNodes = paths.joinToString("\n") { d ->
+        val paths = extractSvgPaths(svg)
+        val pathNodes = paths.joinToString("\n") { p ->
+            val alphaAttr = p.fillAlpha?.let { "\n    android:fillAlpha=\"${formatNum(it)}\"" }.orEmpty()
             """
                 <path
-                    android:fillColor="@android:color/white"
-                    android:pathData="$d" />
+                    android:fillColor="@android:color/white"$alphaAttr
+                    android:pathData="${p.d}" />
             """.trimIndent()
         }
         val body = if (minX != 0f || minY != 0f) {
@@ -121,11 +131,12 @@ object CodeGenerators {
         val minY = viewBox?.getOrNull(1) ?: 0f
         val vw = viewBox?.getOrNull(2) ?: 960f
         val vh = viewBox?.getOrNull(3) ?: 960f
-        val paths = PATH_D_REGEX.findAll(svg).map { it.groupValues[1] }.toList()
-        val pathCalls = paths.joinToString("\n") { d ->
-            val cmds = parseSvgPathToComposeCalls(d)
+        val paths = extractSvgPaths(svg)
+        val pathCalls = paths.joinToString("\n") { p ->
+            val cmds = parseSvgPathToComposeCalls(p.d)
+            val alphaArg = p.fillAlpha?.let { ", fillAlpha = ${formatNum(it)}f" }.orEmpty()
             """
-                path(fill = SolidColor(Color.Black)) {
+                path(fill = SolidColor(Color.Black)$alphaArg) {
                 ${cmds.prependIndent("    ")}
                 }
             """.trimIndent()
@@ -161,8 +172,12 @@ object CodeGenerators {
         }
         bag.icons.groupBy { it.style }.forEach { (style, icons) ->
             val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
-            val names = icons.map { it.name }.distinct().sorted().joinToString(",")
-            params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+            if (style.isVariable) {
+                val names = icons.map { it.name }.distinct().sorted().joinToString(",")
+                params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+            } else {
+                params.add("family=$fam")
+            }
         }
         if (params.isEmpty()) return ""
         val href = "https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap"
@@ -180,8 +195,12 @@ object CodeGenerators {
         }
         bag.icons.groupBy { it.style }.forEach { (style, icons) ->
             val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
-            val names = icons.map { it.name }.distinct().sorted().joinToString(",")
-            params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+            if (style.isVariable) {
+                val names = icons.map { it.name }.distinct().sorted().joinToString(",")
+                params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+            } else {
+                params.add("family=$fam")
+            }
         }
         if (params.isEmpty()) return ""
         return """@import url('https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap');"""
@@ -303,7 +322,22 @@ object CodeGenerators {
         return out.joinToString("\n")
     }
 
+    private data class SvgPathEntry(val d: String, val fillAlpha: Float?)
+
+    private fun extractSvgPaths(svg: String): List<SvgPathEntry> =
+        PATH_TAG_REGEX.findAll(svg).mapNotNull { match ->
+            val attrs = match.groupValues[1]
+            if (FILL_NONE_REGEX.containsMatchIn(attrs)) return@mapNotNull null
+            val d = ATTR_D_REGEX.find(attrs)?.groupValues?.getOrNull(1) ?: return@mapNotNull null
+            val opacity = ATTR_OPACITY_REGEX.find(attrs)?.groupValues?.getOrNull(1)?.toFloatOrNull()
+                ?.takeIf { it < 1f }
+            SvgPathEntry(d = d, fillAlpha = opacity)
+        }.toList()
+
     private val VIEWBOX_REGEX = Regex("""viewBox="([^"]+)"""")
-    private val PATH_D_REGEX = Regex("""<path[^>]*\bd="([^"]+)"""")
+    private val PATH_TAG_REGEX = Regex("""<path\b([^>]*)>""")
+    private val FILL_NONE_REGEX = Regex("""\bfill="none"""")
+    private val ATTR_D_REGEX = Regex("""\bd="([^"]+)"""")
+    private val ATTR_OPACITY_REGEX = Regex("""\b(?:fill-)?opacity="([^"]+)"""")
     private val PATH_TOKEN_REGEX = Regex("""[a-zA-Z]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?""")
 }

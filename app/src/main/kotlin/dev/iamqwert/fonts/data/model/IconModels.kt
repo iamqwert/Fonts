@@ -3,34 +3,137 @@ package dev.iamqwert.fonts.data.model
 import kotlinx.serialization.Serializable
 
 @Serializable
+enum class IconSet {
+    MATERIAL_SYMBOLS,
+    MATERIAL_ICONS,
+}
+
+@Serializable
 enum class SymbolStyle(
+    val iconSet: IconSet,
     val displayName: String,
     val cssFamily: String,
+    val cssClass: String,
     val gstaticSegment: String,
-    val githubFileName: String,
+    val githubPath: String,
     val cacheFileName: String,
+    val isVariable: Boolean,
 ) {
+    // Material Symbols (3 variable fonts)
     OUTLINED(
+        iconSet = IconSet.MATERIAL_SYMBOLS,
         displayName = "Outlined",
         cssFamily = "Material Symbols Outlined",
+        cssClass = "material-symbols-outlined",
         gstaticSegment = "materialsymbolsoutlined",
-        githubFileName = "MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        githubPath = "variablefont/MaterialSymbolsOutlined%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
         cacheFileName = "MaterialSymbolsOutlined.ttf",
+        isVariable = true,
     ),
     ROUNDED(
+        iconSet = IconSet.MATERIAL_SYMBOLS,
         displayName = "Rounded",
         cssFamily = "Material Symbols Rounded",
+        cssClass = "material-symbols-rounded",
         gstaticSegment = "materialsymbolsrounded",
-        githubFileName = "MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        githubPath = "variablefont/MaterialSymbolsRounded%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
         cacheFileName = "MaterialSymbolsRounded.ttf",
+        isVariable = true,
     ),
     SHARP(
+        iconSet = IconSet.MATERIAL_SYMBOLS,
         displayName = "Sharp",
         cssFamily = "Material Symbols Sharp",
+        cssClass = "material-symbols-sharp",
         gstaticSegment = "materialsymbolssharp",
-        githubFileName = "MaterialSymbolsSharp%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
+        githubPath = "variablefont/MaterialSymbolsSharp%5BFILL%2CGRAD%2Copsz%2Cwght%5D.ttf",
         cacheFileName = "MaterialSymbolsSharp.ttf",
+        isVariable = true,
     ),
+
+    // Classic Material Icons (5 static fonts)
+    ICONS_OUTLINED(
+        iconSet = IconSet.MATERIAL_ICONS,
+        displayName = "Outlined",
+        cssFamily = "Material Icons Outlined",
+        cssClass = "material-icons-outlined",
+        gstaticSegment = "materialiconsoutlined",
+        githubPath = "font/MaterialIconsOutlined-Regular.otf",
+        cacheFileName = "MaterialIconsOutlined.otf",
+        isVariable = false,
+    ),
+    ICONS_FILLED(
+        iconSet = IconSet.MATERIAL_ICONS,
+        displayName = "Filled",
+        cssFamily = "Material Icons",
+        cssClass = "material-icons",
+        gstaticSegment = "materialicons",
+        githubPath = "font/MaterialIcons-Regular.ttf",
+        cacheFileName = "MaterialIconsFilled.ttf",
+        isVariable = false,
+    ),
+    ICONS_ROUNDED(
+        iconSet = IconSet.MATERIAL_ICONS,
+        displayName = "Rounded",
+        cssFamily = "Material Icons Round",
+        cssClass = "material-icons-round",
+        gstaticSegment = "materialiconsround",
+        githubPath = "font/MaterialIconsRound-Regular.otf",
+        cacheFileName = "MaterialIconsRound.otf",
+        isVariable = false,
+    ),
+    ICONS_SHARP(
+        iconSet = IconSet.MATERIAL_ICONS,
+        displayName = "Sharp",
+        cssFamily = "Material Icons Sharp",
+        cssClass = "material-icons-sharp",
+        gstaticSegment = "materialiconssharp",
+        githubPath = "font/MaterialIconsSharp-Regular.otf",
+        cacheFileName = "MaterialIconsSharp.otf",
+        isVariable = false,
+    ),
+    ICONS_TWO_TONE(
+        iconSet = IconSet.MATERIAL_ICONS,
+        displayName = "Two tone",
+        cssFamily = "Material Icons Two Tone",
+        cssClass = "material-icons-two-tone",
+        gstaticSegment = "materialiconstwotone",
+        githubPath = "font/MaterialIconsTwoTone-Regular.otf",
+        cacheFileName = "MaterialIconsTwoTone.otf",
+        isVariable = false,
+    );
+
+    fun mappedTo(targetSet: IconSet): SymbolStyle {
+        if (this.iconSet == targetSet) return this
+        return when (targetSet) {
+            IconSet.MATERIAL_SYMBOLS -> when (this) {
+                ICONS_ROUNDED -> ROUNDED
+                ICONS_SHARP -> SHARP
+                else -> OUTLINED
+            }
+            IconSet.MATERIAL_ICONS -> when (this) {
+                ROUNDED -> ICONS_ROUNDED
+                SHARP -> ICONS_SHARP
+                else -> ICONS_OUTLINED
+            }
+        }
+    }
+
+    companion object {
+        val symbolStyles: List<SymbolStyle> = listOf(OUTLINED, ROUNDED, SHARP)
+        val iconStyles: List<SymbolStyle> = listOf(
+            ICONS_OUTLINED,
+            ICONS_FILLED,
+            ICONS_ROUNDED,
+            ICONS_SHARP,
+            ICONS_TWO_TONE,
+        )
+
+        fun stylesFor(iconSet: IconSet): List<SymbolStyle> = when (iconSet) {
+            IconSet.MATERIAL_SYMBOLS -> symbolStyles
+            IconSet.MATERIAL_ICONS -> iconStyles
+        }
+    }
 }
 
 @Serializable
@@ -102,6 +205,7 @@ data class SymbolIconItem(
     val popularity: Int = 0,
     val categories: List<String> = emptyList(),
     val tags: List<String> = emptyList(),
+    val isMaterialSymbol: Boolean = true,
     val isMaterialIcon: Boolean = true,
 ) {
     val glyph: String get() = String(Character.toChars(codepoint))
@@ -118,11 +222,6 @@ data class IconsCatalogPayload(
     val categories: List<String> = emptyList(),
     val fetchedAtMillis: Long = 0L,
 )
-
-enum class IconSet {
-    MATERIAL_SYMBOLS,
-    MATERIAL_ICONS,
-}
 
 enum class IconSortOrder {
     POPULAR,

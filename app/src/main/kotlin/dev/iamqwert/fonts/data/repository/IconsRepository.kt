@@ -62,8 +62,12 @@ class IconsRepository(
         }
     }
 
-    suspend fun fetchSvg(iconName: String, style: SymbolStyle, axes: SymbolAxes): String =
-        api.fetchSymbolSvg(iconName, style, axes)
+    suspend fun fetchSvg(
+        iconName: String,
+        style: SymbolStyle,
+        axes: SymbolAxes,
+        version: Int = 1,
+    ): String = api.fetchSymbolSvg(iconName, style, axes, version)
 
     companion object {
         private const val CACHE_TTL_MILLIS = 1000L * 60 * 60 * 24 * 7 // 7 days

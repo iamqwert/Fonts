@@ -36,6 +36,7 @@
     <string name="icons_count">%1$d icons</string>
     <string name="fonts_count">%1$d of %2$d families</string>
     <string name="downloading_symbol_font">Loading Material Symbols…</string>
+    <string name="downloading_icon_font">Loading Material Icons…</string>
     <string name="symbol_font_ready">Live variable rendering ready</string>
     <string name="symbol_font_retry">Retry download</string>
     <string name="offline_banner">Showing offline baseline · Pull to refresh</string>

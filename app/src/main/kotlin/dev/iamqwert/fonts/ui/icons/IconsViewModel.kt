@@ -23,7 +23,6 @@ import dev.iamqwert.fonts.export.FileExporter
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
@@ -76,7 +75,10 @@ class IconsViewModel(
     ) { f, (catalog, refreshing, baseline, statuses), selIcon, selSvg, (loadingSvg, axesOpen, bag) ->
         val q = f.query.trim().lowercase()
         val filtered = catalog.icons.filter { icon ->
-            val setOk = f.iconSet == IconSet.MATERIAL_SYMBOLS || icon.isMaterialIcon
+            val setOk = when (f.iconSet) {
+                IconSet.MATERIAL_SYMBOLS -> icon.isMaterialSymbol
+                IconSet.MATERIAL_ICONS -> icon.isMaterialIcon
+            }
             val catOk = f.selectedCategory == null || icon.categories.contains(f.selectedCategory)
             val queryOk = q.isEmpty() ||
                 icon.name.contains(q) ||
@@ -117,7 +119,13 @@ class IconsViewModel(
     }
 
     fun setIconSet(iconSet: IconSet) {
-        filter.update { it.copy(iconSet = iconSet) }
+        val newStyle = filter.value.style.mappedTo(iconSet)
+        filter.update { it.copy(iconSet = iconSet, style = newStyle) }
+        if (!newStyle.isVariable) {
+            showAxesPanel.value = false
+        }
+        ensureSymbolFont(newStyle)
+        selectedIcon.value?.let { fetchSvgFor(it, newStyle, filter.value.axes) }
     }
 
     fun setSortOrder(order: IconSortOrder) {
@@ -125,7 +133,10 @@ class IconsViewModel(
     }
 
     fun setStyle(style: SymbolStyle) {
-        filter.update { it.copy(style = style) }
+        filter.update { it.copy(iconSet = style.iconSet, style = style) }
+        if (!style.isVariable) {
+            showAxesPanel.value = false
+        }
         ensureSymbolFont(style)
         selectedIcon.value?.let { fetchSvgFor(it, style, filter.value.axes) }
     }
@@ -183,7 +194,7 @@ class IconsViewModel(
     private fun fetchSvgFor(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes) {
         viewModelScope.launch {
             isLoadingSvg.value = true
-            val svg = runCatching { iconsRepository.fetchSvg(icon.name, style, axes) }.getOrNull()
+            val svg = runCatching { iconsRepository.fetchSvg(icon.name, style, axes, icon.version) }.getOrNull()
             if (selectedIcon.value?.name == icon.name) {
                 selectedIconSvg.value = svg
             }
@@ -207,14 +218,15 @@ class IconsViewModel(
 
     suspend fun exportSvg(context: Context, icon: SymbolIconItem): Result<String> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
-        val fileName = "${icon.name}_${f.style.name.lowercase()}_${f.axes.toStaticSvgAxisSegment()}.svg"
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
+        val suffix = if (f.style.isVariable) "_${f.axes.toStaticSvgAxisSegment()}" else ""
+        val fileName = "${icon.name}_${f.style.name.lowercase()}$suffix.svg"
         return FileExporter.saveToDownloads(context, fileName, "image/svg+xml", svg.toByteArray(), "Fonts/Icons")
     }
 
     suspend fun exportVectorXml(context: Context, icon: SymbolIconItem): Result<String> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
         val xml = CodeGenerators.svgToVectorDrawableXml(svg)
         val fileName = "ic_${icon.name}_${f.style.name.lowercase()}.xml"
         return FileExporter.saveToDownloads(context, fileName, "application/xml", xml.toByteArray(), "Fonts/Icons")
@@ -250,7 +262,7 @@ class IconsViewModel(
 
     suspend fun shareSvg(context: Context, icon: SymbolIconItem): Result<Unit> {
         val f = filter.value
-        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes)
+        val svg = selectedIconSvg.value ?: iconsRepository.fetchSvg(icon.name, f.style, f.axes, icon.version)
         val fileName = "${icon.name}_${f.style.name.lowercase()}.svg"
         return FileExporter.shareBytes(context, fileName, "image/svg+xml", svg.toByteArray())
     }
