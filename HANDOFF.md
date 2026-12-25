@@ -44,9 +44,9 @@
 ## 3. 代码结构
 
 ```text
-LICENSE / NOTICE                          # Apache-2.0 协议与非官方客户端/商标免责声明
+LICENSE / NOTICE / README*.md             # Apache-2.0 协议、免责声明与中英双语 README
 app/src/main/
-├── AndroidManifest.xml                   # INTERNET, usesCleartextTraffic="false", singleTop, Deep Links, App Shortcuts, FileProvider
+├── AndroidManifest.xml                   # 仅 INTERNET 权限, usesCleartextTraffic="false", singleTop, Deep Links, App Shortcuts, FileProvider
 ├── kotlin/dev/iamqwert/fonts/
 │   ├── FontsApp.kt                       # Application 容器，全量 lazy 初始化（零主线程冷启动 I/O）
 │   ├── DeepLinkParser.kt                 # fonts.google.com 深度链接与桌面快捷方式解析器
@@ -84,7 +84,7 @@ app/src/main/
 │       │   ├── FontPreviewText.kt        # 同步内存首帧命中 + 异步加载真实 TTF 预览文本
 │       │   ├── SharedTransitionLocals.kt # Navigation 3 共享元素转场作用域与 sharedFontTitle 修饰符
 │       │   └── CodeSnippetCard.kt        # M3E 代码卡片（统一容器描边、换行开关、折叠展开、一键复制）
-│       ├── about/                        # LicensesScreen.kt（独立开源许可页：商标免责、资产说明、可搜索依赖表、许可证全文弹窗）
+│       ├── about/                        # LicensesScreen.kt（独立开源许可页：商标免责、资产说明、依赖清单、许可证全文弹窗）
 │       ├── icons/                        # IconsViewModel.kt, IconsScreen.kt, IconDetailSheet.kt（顶部固定自适应预览）
 │       ├── fonts/                        # FontsViewModel.kt, FontsScreen.kt, FontDetailScreen.kt（含行高/字距与 UI 场景预览）, FontPairingHelper.kt, FontCompareScreen.kt, NotoScreen.kt
 │       ├── knowledge/                    # KnowledgeScreen.kt (Guides / Glossary / FAQ + Article Sheet)
@@ -135,7 +135,6 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
 
 ## 6. 待完成与可选增强
 
-1. **撰写根目录 `README.md`**：开源发布前补充项目简介、截图、构建说明与免责声明。
-2. **Release 包真机端到端验收**：安装正式签名 `app-release.apk`，完整验收 `Selection Bag`、Downloads 导出、FileProvider 分享、字体场景预览、存储清理、独立开源许可页、Noto 专题页、深度链接与与 `Fonts Debug` 共存。
-3. **真机精确 Baseline Profile（可选）**：在手工 `app/src/main/baseline-prof.txt` 基础上，新增 `:baselineprofile` 模块通过真机 Macrobenchmark 抓取精确热方法配置。
-4. **本地静态检查（可选）**：按需引入 `detekt` 或 `ktlint` 挂入 `./gradlew check`。
+1. **Release 包真机端到端验收**：安装正式签名 `app-release.apk`（`v1.0.0`），完整验收 `Selection Bag`、Downloads 导出、FileProvider 分享、字体场景预览、存储清理、独立开源许可页、Noto 专题页、深度链接与与 `Fonts Debug` 共存。
+2. **真机精确 Baseline Profile（可选）**：在手工 `app/src/main/baseline-prof.txt` 基础上，新增 `:baselineprofile` 模块通过真机 Macrobenchmark 抓取精确热方法配置。
+3. **本地静态检查（可选）**：按需引入 `detekt` 或 `ktlint` 挂入 `./gradlew check`。
