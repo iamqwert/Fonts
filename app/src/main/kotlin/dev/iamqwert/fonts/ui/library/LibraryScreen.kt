@@ -34,7 +34,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -73,7 +73,7 @@ fun LibraryScreen(
     onOpenIcon: (name: String, style: SymbolStyle) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val state by viewModel.state.collectAsState()
+    val state by viewModel.state.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Favorites, 1 = History
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val timeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }

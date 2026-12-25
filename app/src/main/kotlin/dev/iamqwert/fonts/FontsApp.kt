@@ -11,32 +11,12 @@ import dev.iamqwert.fonts.data.repository.IconsRepository
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 
 class FontsApp : Application() {
-    lateinit var preferencesStore: PreferencesStore
-        private set
-    lateinit var api: GoogleFontsApi
-        private set
-    lateinit var metadataCache: MetadataCache
-        private set
-    lateinit var typefaceCache: TypefaceCache
-        private set
-    lateinit var fontsRepository: FontsRepository
-        private set
-    lateinit var iconsRepository: IconsRepository
-        private set
-    lateinit var bagRepository: BagRepository
-        private set
-    lateinit var libraryRepository: LibraryRepository
-        private set
-
-    override fun onCreate() {
-        super.onCreate()
-        preferencesStore = PreferencesStore(this)
-        api = GoogleFontsApi()
-        metadataCache = MetadataCache(this)
-        typefaceCache = TypefaceCache(this, api)
-        fontsRepository = FontsRepository(api, metadataCache, typefaceCache)
-        iconsRepository = IconsRepository(api, metadataCache, typefaceCache)
-        bagRepository = BagRepository(preferencesStore)
-        libraryRepository = LibraryRepository(preferencesStore)
-    }
+    val preferencesStore: PreferencesStore by lazy { PreferencesStore(this) }
+    val api: GoogleFontsApi by lazy { GoogleFontsApi() }
+    val metadataCache: MetadataCache by lazy { MetadataCache(this) }
+    val typefaceCache: TypefaceCache by lazy { TypefaceCache(this, api) }
+    val fontsRepository: FontsRepository by lazy { FontsRepository(api, metadataCache, typefaceCache) }
+    val iconsRepository: IconsRepository by lazy { IconsRepository(api, metadataCache, typefaceCache) }
+    val bagRepository: BagRepository by lazy { BagRepository(preferencesStore) }
+    val libraryRepository: LibraryRepository by lazy { LibraryRepository(preferencesStore) }
 }

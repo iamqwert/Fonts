@@ -15,8 +15,8 @@
 | 核心模块 | `Icons`（Material Symbols / Material Icons）、`Fonts`（Google Fonts + 并排对比）、`Knowledge`（离线双语排版指南/术语/FAQ）、`Library`（收藏与浏览历史）、`Selection Bag`（购物袋） |
 | 导航布局 | 手机竖屏：悬浮胶囊三 Tab 底栏（`Icons` / `Fonts` / `Knowledge`）+ 固定顶部搜索栏、主题切换、收藏与带角标购物袋图标；大屏/横屏（`>= 600.dp`）：`NavigationRail` + 双栏详情 |
 | 视觉规范 | 严格 Edge-to-Edge、Material 3 Expressive、Dynamic Color（含深/浅色手动切换）、Android 13+ 原生 Splash Screen、Navigation 3 预测性返回、触感反馈 |
-| 语言 | 中英双语跟随系统（`values/strings.xml` + `values-zh-rCN/strings.xml`），字体名与技术术语保留英文 |
-| SDK | `minSdk 33` / `targetSdk 37` / `compileSdk 37.2` |
+| 语言 | 中英双语跟随系统并支持 Android 13+ 系统级应用内语言切换（`generateLocaleConfig = true` + `resources.properties`），字体名与技术术语保留英文 |
+| SDK / ABI | `minSdk 33` / `targetSdk 37` / `compileSdk 37.2`；仅保留 `arm64-v8a` |
 | 桌面图标 | 自适应图标（Material Symbols `brand_family` 谷歌四色前景 + Material You 单色 `monochrome` 层，顶栏同步复用 `ic_brand_family.xml`） |
 
 ## 2. 技术栈与当前版本（最新稳定版）
@@ -93,9 +93,10 @@ app/src/main/
 └── res/
     ├── values/ & values-zh-rCN/          # strings.xml 中英双语
     ├── values/ & values-night/           # themes.xml, colors.xml (深/浅色原生 SplashScreen)
+    ├── resources.properties              # AGP 自动生成 localeConfig 基准语言声明 (en-US)
     ├── drawable/ic_brand_family.xml, ic_launcher_*.xml & ic_shortcut_*.xml
     ├── mipmap-anydpi-v26/ic_launcher{,_round}.xml
-    └── xml/{file_paths,shortcuts}.xml    # FileProvider 共享目录与桌面长按快捷方式
+    └── xml/{file_paths,shortcuts,data_extraction_rules}.xml
 app/src/test/kotlin/dev/iamqwert/fonts/
 ├── CodeGeneratorsTest.kt                 # SymbolAxes URL 段、负 viewBox 偏移、ImageVector DSL、Web link 单测
 ├── FontCompareTest.kt                    # 多字体并排对比状态单测
@@ -141,11 +142,11 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
 
 - **P0 / P1 / P2 已全部完成并真机验收通过**：包含 MVP、双栏宽屏、Material Icons 5 变体、完整 Filters、多字体并排对比、收藏与浏览历史、Knowledge & FAQ、原生启动遮罩、Navigation 3 预测性返回、M3E 下拉刷新与全部 UX 细节修复。
 - **P3.1 Noto 全球多语言专题页已完成（`eb01674`）**：`NotoScreen` / `NotoCatalog` / `NotoRoute` 已以 Fonts 页二级入口接入，并附 `NotoCatalogTest`。
-- **Release 发版加固、原生体验与测试加固已全部通过（30 个单元测试全绿，0 警告）**：
+- **Release 发版加固、原生体验与现代 Android 第一梯队已全部通过（30 个单元测试全绿，0 警告）**：
   - `fonts.google.com` 深度链接接管 + 4 项桌面长按快捷方式（Icons / Fonts / Favorites / Bag）。
-  - 性能：`FontPreviewText` 同步内存缓存首帧命中、`TypefaceCache` 预览磁盘 I/O 移出主线程、32 分片固定锁池、120 MB LRU 磁盘缓存上限与分享临时文件裁剪。
-  - 安全性：`usesCleartextTraffic="false"`、30 MB 下载体积上限、导出文件名/子目录清洗与 `canonicalPath` 路径穿越校验。
-  - 稳定性：`Locale.US` 可变轴格式化、DataStore 损坏自动恢复、`MetadataCache` 互斥锁、Repository 协程 `CancellationException` 放行。
+  - 仅保留 `arm64-v8a` ABI；启用 Android 13+ 系统级应用内语言（`generateLocaleConfig = true` + `localeFilters`）与 Android 12+ `data_extraction_rules.xml`。
+  - 性能与冷启动：`FontsApp` 全量懒加载与 `TypefaceCache`/`MetadataCache` 构造函数零主线程 I/O、`FontPreviewText` 同步内存首帧命中、32 分片固定锁池、120 MB LRU 磁盘缓存上限；全仓状态收集统一升级为 `collectAsStateWithLifecycle()`。
+  - 安全性与稳定性：`usesCleartextTraffic="false"`、30 MB 下载上限、导出文件名清洗与 `canonicalPath` 校验、`Locale.US` 可变轴格式化、DataStore 损坏自动恢复、Repository `CancellationException` 放行与无障碍描述补齐。
 
 ## 7. 待完成（v1.0.0 正式发版）
 

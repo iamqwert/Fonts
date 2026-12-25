@@ -33,8 +33,8 @@ class TypefaceCache(
     context: Context,
     private val api: GoogleFontsApi,
 ) {
-    private val fontsDir = File(context.cacheDir, "fonts").apply { mkdirs() }
-    private val symbolsDir = File(context.cacheDir, "symbols").apply { mkdirs() }
+    private val fontsDir = File(context.cacheDir, "fonts")
+    private val symbolsDir = File(context.cacheDir, "symbols")
 
     private val memoryFonts = LruCache<String, Typeface>(120)
     private val memorySymbols = LruCache<String, Typeface>(96)
@@ -44,13 +44,7 @@ class TypefaceCache(
     private val diskTrimMutex = Mutex()
 
     private val _symbolStatus = MutableStateFlow<Map<SymbolStyle, SymbolFontStatus>>(
-        SymbolStyle.entries.associateWith { style ->
-            if (symbolFile(style).let { it.exists() && it.length() > MIN_ICON_FONT_BYTES }) {
-                SymbolFontStatus.Ready
-            } else {
-                SymbolFontStatus.Idle
-            }
-        },
+        SymbolStyle.entries.associateWith { SymbolFontStatus.Idle },
     )
     val symbolStatus: StateFlow<Map<SymbolStyle, SymbolFontStatus>> = _symbolStatus.asStateFlow()
 
@@ -72,6 +66,7 @@ class TypefaceCache(
     }
 
     suspend fun ensureSymbolFontReady(style: SymbolStyle): File? = withContext(Dispatchers.IO) {
+        symbolsDir.mkdirs()
         val file = symbolFile(style)
         if (file.exists() && file.length() > MIN_ICON_FONT_BYTES) {
             updateSymbolStatus(style, SymbolFontStatus.Ready)
@@ -135,6 +130,7 @@ class TypefaceCache(
         memoryFonts.get(cacheKey)?.let { return it }
 
         val loaded = withContext(Dispatchers.IO) {
+            fontsDir.mkdirs()
             val file = File(fontsDir, "prev_${sanitize(family)}_${weight}_$sampleKey.ttf")
             if (file.exists() && file.length() > 500L) {
                 file.setLastModified(System.currentTimeMillis())
@@ -177,6 +173,7 @@ class TypefaceCache(
         weight: Int = 400,
         preferVariable: Boolean = true,
     ): File? = withContext(Dispatchers.IO) {
+        fontsDir.mkdirs()
         if (preferVariable && family.isVariable) {
             val varFile = File(fontsDir, "var_${sanitize(family.family)}.ttf")
             if (varFile.exists() && varFile.length() > 10_000L) {

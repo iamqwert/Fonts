@@ -30,7 +30,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -57,7 +57,7 @@ fun BagScreen(
     onOpenFontDetail: (String) -> Unit,
     onShowMessage: (String) -> Unit,
 ) {
-    val bag by viewModel.bagState.collectAsState()
+    val bag by viewModel.bagState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
     val copiedMsg = stringResource(R.string.copied)
@@ -178,7 +178,7 @@ fun BagScreen(
                                     )
                                 }
                                 IconButton(onClick = { viewModel.removeFont(font.family) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null)
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.remove_from_bag))
                                 }
                             }
                         }
@@ -224,7 +224,7 @@ fun BagScreen(
                                     )
                                 }
                                 IconButton(onClick = { viewModel.removeIcon(icon.name, icon.style) }) {
-                                    Icon(Icons.Rounded.Delete, contentDescription = null)
+                                    Icon(Icons.Rounded.Delete, contentDescription = stringResource(R.string.remove_from_bag))
                                 }
                             }
                         }

@@ -12,7 +12,7 @@ import kotlinx.serialization.json.Json
 import java.io.File
 
 class MetadataCache(context: Context) {
-    private val cacheDir = File(context.cacheDir, "metadata").apply { mkdirs() }
+    private val cacheDir = File(context.cacheDir, "metadata")
     private val fontsFile = File(cacheDir, "fonts_catalog.json")
     private val iconsFile = File(cacheDir, "icons_catalog.json")
     private val json = Json { ignoreUnknownKeys = true }
@@ -46,6 +46,7 @@ class MetadataCache(context: Context) {
     }
 
     private fun writeAtomically(target: File, content: String) {
+        cacheDir.mkdirs()
         val tmp = File(cacheDir, "${target.name}.part")
         runCatching {
             tmp.writeText(content)
