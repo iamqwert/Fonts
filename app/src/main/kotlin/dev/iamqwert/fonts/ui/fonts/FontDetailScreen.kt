@@ -57,6 +57,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -67,6 +68,7 @@ import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
+import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
 import kotlinx.coroutines.launch
@@ -282,11 +284,15 @@ fun FontDetailScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    var isSpecimenFocused by remember { mutableStateOf(false) }
+                    ClearFocusOnImeDismissEffect(isFocused = isSpecimenFocused)
                     OutlinedTextField(
                         state = specimenTextState,
                         label = { Text(stringResource(R.string.preview_text)) },
                         shape = RoundedCornerShape(16.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .onFocusChanged { isSpecimenFocused = it.isFocused },
                     )
                     Row(
                         verticalAlignment = Alignment.CenterVertically,

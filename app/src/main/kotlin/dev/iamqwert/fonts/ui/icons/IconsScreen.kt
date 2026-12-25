@@ -1,6 +1,8 @@
 package dev.iamqwert.fonts.ui.icons
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -148,7 +150,6 @@ fun IconsScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     // Expressive Connected Style Switcher
                     SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -171,6 +172,8 @@ fun IconsScreen(
                             }
                         }
                     }
+
+                    Spacer(Modifier.height(10.dp))
 
                     // Axes toggle chip + count + view mode segmented buttons
                     Row(
@@ -205,16 +208,23 @@ fun IconsScreen(
                         }
                     }
 
-                    // Expandable live variable axes panel
+                    // Expandable live variable axes panel (spacing kept inside animated container for single-step collapse)
                     AnimatedVisibility(
                         visible = state.showAxesPanel,
-                        enter = expandVertically() + fadeIn(),
-                        exit = shrinkVertically() + fadeOut(),
+                        enter = expandVertically(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            expandFrom = Alignment.Top,
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Top,
+                        ) + fadeOut(animationSpec = tween(durationMillis = 160)),
                     ) {
                         SymbolAxesPanel(
                             axes = state.filter.axes,
                             onChange = viewModel::updateAxes,
                             onReset = viewModel::resetAxes,
+                            modifier = Modifier.padding(top = 10.dp),
                         )
                     }
                 }

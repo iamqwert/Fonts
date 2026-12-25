@@ -58,10 +58,14 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
@@ -72,6 +76,7 @@ import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.data.model.FontSortOrder
 import dev.iamqwert.fonts.data.model.FontViewMode
+import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
 import kotlin.math.roundToInt
@@ -207,12 +212,16 @@ fun FontsScreen(
                         modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
+                        var isPreviewFocused by remember { mutableStateOf(false) }
+                        ClearFocusOnImeDismissEffect(isFocused = isPreviewFocused)
                         OutlinedTextField(
                             state = previewTextState,
                             placeholder = { Text(stringResource(R.string.preview_text_hint)) },
                             lineLimits = TextFieldLineLimits.SingleLine,
                             shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onFocusChanged { isPreviewFocused = it.isFocused },
                         )
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

@@ -11,8 +11,10 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -37,23 +39,28 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
-import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.theme.BrandBlue
 import dev.iamqwert.fonts.ui.theme.BrandGreen
 import dev.iamqwert.fonts.ui.theme.BrandRed
@@ -74,6 +81,9 @@ fun TopSearchHeader(
     val textFieldState = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
+    var isSearchFocused by remember { mutableStateOf(false) }
+
+    ClearFocusOnImeDismissEffect(isFocused = isSearchFocused)
 
     LaunchedEffect(query) {
         if (textFieldState.text.toString() != query) {
@@ -133,7 +143,9 @@ fun TopSearchHeader(
                     cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
                     onKeyboardAction = { focusManager.clearFocus() },
-                    modifier = Modifier.fillMaxWidth(),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .onFocusChanged { isSearchFocused = it.isFocused },
                 )
             }
             AnimatedVisibility(
@@ -188,6 +200,28 @@ fun TopSearchHeader(
                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
             }
+        }
+    }
+}
+
+@Composable
+fun ClearFocusOnImeDismissEffect(isFocused: Boolean) {
+    val focusManager = LocalFocusManager.current
+    val density = LocalDensity.current
+    val imeInsets = WindowInsets.ime
+    val isImeVisible by remember(imeInsets, density) {
+        derivedStateOf { imeInsets.getBottom(density) > 0 }
+    }
+    var imeWasVisibleWhileFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isFocused, isImeVisible) {
+        if (!isFocused) {
+            imeWasVisibleWhileFocused = false
+        } else if (isImeVisible) {
+            imeWasVisibleWhileFocused = true
+        } else if (imeWasVisibleWhileFocused) {
+            imeWasVisibleWhileFocused = false
+            focusManager.clearFocus()
         }
     }
 }
