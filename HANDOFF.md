@@ -144,7 +144,17 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
   - 原生体验与动效：`fonts.google.com` 深度链接接管 + 4 项桌面快捷方式；Navigation 3 `SharedTransitionLayout` 字体标题共享元素转场；`IconDetailSheet` 顶部固定自适应图标预览；`CodeSnippetCard` 统一容器描边与 `CodeGenerators` 代码缩进修复。
   - 性能、安全与稳定性：`FontsApp` 懒加载与零主线程冷启动 I/O、高频模型全量 `@Immutable`、全仓 `collectAsStateWithLifecycle()`、`FontPreviewText` 同步内存首帧命中、120 MB LRU 磁盘缓存、`usesCleartextTraffic="false"`、30 MB 下载上限、导出路径穿越防护、`Locale.US` 可变轴格式化与 DataStore 损坏自动恢复。
 
-## 7. 待完成（v1.0.0 正式发版）
+## 7. 待完成与后续提升建议
 
+### v1.0.0 正式发版收尾
 1. **生成正式签名密钥**：项目根目录尚无 `release.jks`（当前 `assembleRelease` 会自动回退 `debug` 签名），按 `keystore.properties` 生成 `release.jks` 后构建正式签名 Release APK。
-2. **Release 包真机端到端验收**：安装 `app-release.apk`，实测 `Selection Bag` 批量导出、Downloads 写入、FileProvider 分享、Noto 专题页及混淆后的路由/序列化稳定性。
+2. **Release 包真机端到端验收**：安装 `app-release.apk`，实测 `Selection Bag` 批量导出、Downloads 写入、FileProvider 分享、Noto 专题页、深度链接、桌面快捷方式、系统内应用语言切换，以及与 `Fonts Debug` 的双包共存。
+
+### v1.1 现代化提升路线图（暂不涉及 GitHub CI）
+1. **大屏与折叠屏真正自适应（Adaptive）**：将 `Navigation.kt` 中的 `BoxWithConstraints`（`maxWidth >= 600.dp`）升级为 `WindowSizeClass` + `NavigationSuiteScaffold` / `ListDetailPaneScaffold`（已引入 `material3-adaptive-navigation-suite`），补齐外接键盘快捷键（如 `Ctrl+K` 聚焦搜索、`Esc` 关闭弹窗）。
+2. **排版产品力与开发者工作流**：
+   - `FontDetailScreen` 增加行高（`lineHeight`）与字距（`letterSpacing`）滑块，以及「文章 / 卡片 / 标题+正文配对」真实 UI 场景预览，支持一键送入 `FontCompareScreen`。
+   - 增加轻量「存储与关于」弹窗，展示磁盘缓存占用、一键清理缓存、版本号与开源协议说明。
+3. **共享元素转场与 M3E 动效补全**：扩展 `SharedTransitionLayout` 覆盖 `NotoScreen` / `LibraryScreen` / `BagScreen` → `FontDetailScreen` 入口以及字体预览样本本身，继续精调 `MaterialTheme.motionScheme` 弹簧动效。
+4. **真机精确 Baseline Profile**：在手工 `app/src/main/baseline-prof.txt` 基础上，新增 `:baselineprofile` 模块通过真机 Macrobenchmark 实测抓取覆盖 Compose / Material 3 内部热方法的精确配置文件。
+5. **ViewModel 协程单测与本地静态检查**：基于 `kotlinx-coroutines-test` 补齐 `IconsViewModel` / `FontsViewModel` / `BagRepository` / `LibraryRepository` 协程单测，扩展 `MainFlowSmokeTest` 覆盖字体详情、Noto 与搜索链路；引入本地 `detekt` 或 `ktlint` 挂入 `./gradlew check`。
