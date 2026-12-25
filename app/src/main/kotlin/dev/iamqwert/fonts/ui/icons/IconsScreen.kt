@@ -14,13 +14,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -35,24 +33,22 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.GridView
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Sort
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.ButtonGroupDefaults
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.SegmentedButton
-import androidx.compose.material3.SegmentedButtonDefaults
-import androidx.compose.material3.SingleChoiceSegmentedButtonRow
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -63,13 +59,21 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -109,7 +113,6 @@ fun IconsScreen(
     }
 
     val selected = state.selectedIcon
-    val showSideDetailPane = isWideScreen && selected != null
 
     Row(modifier = modifier.fillMaxSize()) {
     PullToRefreshBox(
@@ -147,139 +150,39 @@ fun IconsScreen(
                 )
             }
 
-            // Style switcher + axes toggle + view mode
-            item(span = { GridItemSpan(maxLineSpan) }, key = "controls") {
-                Column(
+            // M3 Expressive Connected Toggle Group for Outlined / Rounded / Sharp
+            item(span = { GridItemSpan(maxLineSpan) }, key = "style_tabs") {
+                Row(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
                 ) {
-                    // Expressive Connected Style Switcher
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        SymbolStyle.entries.forEachIndexed { index, style ->
-                            SegmentedButton(
-                                selected = state.filter.style == style,
-                                onClick = {
+                    SymbolStyle.entries.forEachIndexed { index, style ->
+                        val selectedStyle = state.filter.style == style
+                        ToggleButton(
+                            checked = selectedStyle,
+                            onCheckedChange = {
+                                if (!selectedStyle) {
                                     haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
                                     viewModel.setStyle(style)
-                                },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = SymbolStyle.entries.size,
-                                ),
-                                icon = {
-                                    SegmentedButtonDefaults.Icon(active = state.filter.style == style)
-                                },
-                            ) {
-                                Text(style.displayName, maxLines = 1)
-                            }
-                        }
-                    }
-
-                    Spacer(Modifier.height(8.dp))
-
-                    // Icon Set (Material Symbols / Material Icons) + Sort (Most popular / Name)
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        item(key = "set_symbols") {
-                            FilterChip(
-                                selected = state.filter.iconSet == IconSet.MATERIAL_SYMBOLS,
-                                onClick = { viewModel.setIconSet(IconSet.MATERIAL_SYMBOLS) },
-                                label = { Text(stringResource(R.string.icon_set_symbols)) },
-                                shape = CircleShape,
-                            )
-                        }
-                        item(key = "set_icons") {
-                            FilterChip(
-                                selected = state.filter.iconSet == IconSet.MATERIAL_ICONS,
-                                onClick = { viewModel.setIconSet(IconSet.MATERIAL_ICONS) },
-                                label = { Text(stringResource(R.string.icon_set_icons)) },
-                                shape = CircleShape,
-                            )
-                        }
-                        item(key = "sort_toggle") {
-                            val isNameSort = state.filter.sortOrder == IconSortOrder.NAME
-                            FilterChip(
-                                selected = isNameSort,
-                                onClick = {
-                                    viewModel.setSortOrder(
-                                        if (isNameSort) IconSortOrder.POPULAR else IconSortOrder.NAME,
-                                    )
-                                },
-                                leadingIcon = {
-                                    Icon(
-                                        imageVector = Icons.Rounded.Sort,
-                                        contentDescription = null,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                },
-                                label = {
-                                    Text(
-                                        stringResource(
-                                            if (isNameSort) R.string.icon_sort_name else R.string.icon_sort_popular,
-                                        ),
-                                    )
-                                },
-                                shape = CircleShape,
-                            )
-                        }
-                    }
-
-                    Spacer(Modifier.height(4.dp))
-
-                    // Axes toggle chip + count + view mode segmented buttons
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                    ) {
-                        FilterChip(
-                            selected = state.showAxesPanel || !state.filter.axes.isDefault,
-                            onClick = { viewModel.toggleAxesPanel() },
-                            leadingIcon = {
-                                Icon(
-                                    imageVector = Icons.Rounded.Tune,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp),
-                                )
+                                }
                             },
-                            label = {
-                                Text(stringResource(R.string.variable_axes))
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                SymbolStyle.entries.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
                             },
-                            shape = CircleShape,
-                        )
-
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            verticalAlignment = Alignment.CenterVertically,
                         ) {
-                            ViewModePill(
-                                current = state.filter.viewMode,
-                                onSelect = viewModel::setViewMode,
+                            Text(
+                                text = style.displayName,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
                             )
                         }
-                    }
-
-                    // Expandable live variable axes panel (spacing kept inside animated container for single-step collapse)
-                    AnimatedVisibility(
-                        visible = state.showAxesPanel,
-                        enter = expandVertically(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                            expandFrom = Alignment.Top,
-                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
-                        exit = shrinkVertically(
-                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
-                            shrinkTowards = Alignment.Top,
-                        ) + fadeOut(animationSpec = tween(durationMillis = 160)),
-                    ) {
-                        SymbolAxesPanel(
-                            axes = state.filter.axes,
-                            onChange = viewModel::updateAxes,
-                            onReset = viewModel::resetAxes,
-                            modifier = Modifier.padding(top = 10.dp),
-                        )
                     }
                 }
             }
@@ -329,66 +232,239 @@ fun IconsScreen(
                 }
             }
 
-            // Category chips carousel
+            // Borderless soft-square category strip
             item(span = { GridItemSpan(maxLineSpan) }, key = "categories") {
                 LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                     contentPadding = PaddingValues(horizontal = 4.dp),
                 ) {
                     item(key = "all") {
-                        FilterChip(
+                        CategoryTile(
+                            label = stringResource(R.string.all_categories),
                             selected = state.filter.selectedCategory == null,
                             onClick = { viewModel.setCategory(null) },
-                            label = { Text(stringResource(R.string.all_categories)) },
-                            shape = CircleShape,
                         )
                     }
                     items(state.categories, key = { it }) { cat ->
-                        FilterChip(
+                        CategoryTile(
+                            label = cat,
                             selected = state.filter.selectedCategory == cat,
                             onClick = { viewModel.setCategory(cat) },
-                            label = { Text(cat) },
-                            shape = CircleShape,
                         )
                     }
                 }
             }
 
-            // Count + status row
-            item(span = { GridItemSpan(maxLineSpan) }, key = "count") {
-                Row(
+            // Unified compact utility & count bar + expandable variable axes panel
+            item(span = { GridItemSpan(maxLineSpan) }, key = "utility_bar") {
+                var showIconSetMenu by remember { mutableStateOf(false) }
+                var showSortMenu by remember { mutableStateOf(false) }
+                val axesActive = state.showAxesPanel || !state.filter.axes.isDefault
+                val isNameSort = state.filter.sortOrder == IconSortOrder.NAME
+
+                Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 8.dp, vertical = 2.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    verticalAlignment = Alignment.CenterVertically,
+                        .padding(horizontal = 4.dp),
                 ) {
-                    Text(
-                        text = stringResource(R.string.icons_count, state.icons.size),
-                        style = MaterialTheme.typography.labelLarge,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    if (state.isUsingBaseline) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                    ) {
+                        // Left: Icon set selector + live count
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Box {
+                                Row(
+                                    modifier = Modifier
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .clickable { showIconSetMenu = true }
+                                        .padding(horizontal = 6.dp, vertical = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(
+                                            if (state.filter.iconSet == IconSet.MATERIAL_SYMBOLS) {
+                                                R.string.icon_set_symbols
+                                            } else {
+                                                R.string.icon_set_icons
+                                            },
+                                        ),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.KeyboardArrowDown,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                                DropdownMenu(
+                                    expanded = showIconSetMenu,
+                                    onDismissRequest = { showIconSetMenu = false },
+                                ) {
+                                    IconSet.entries.forEach { set ->
+                                        val active = state.filter.iconSet == set
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        if (set == IconSet.MATERIAL_SYMBOLS) {
+                                                            R.string.icon_set_symbols
+                                                        } else {
+                                                            R.string.icon_set_icons
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                            trailingIcon = if (active) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                showIconSetMenu = false
+                                                viewModel.setIconSet(set)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            Text(
+                                text = state.icons.size.toString(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+
+                            if (state.isUsingBaseline) {
+                                UtilityIconTile(
+                                    icon = Icons.Rounded.Refresh,
+                                    contentDescription = stringResource(R.string.refresh),
+                                    active = false,
+                                    onClick = { viewModel.refresh() },
+                                )
+                            }
+                        }
+
+                        // Right: Sort, Variable Axes, and Grid Density toggles
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(4.dp),
-                            modifier = Modifier
-                                .clip(CircleShape)
-                                .clickable { viewModel.refresh() }
-                                .padding(horizontal = 8.dp, vertical = 2.dp),
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Refresh,
-                                contentDescription = null,
-                                modifier = Modifier.size(14.dp),
-                                tint = MaterialTheme.colorScheme.primary,
+                            Box {
+                                UtilityIconTile(
+                                    icon = Icons.AutoMirrored.Rounded.Sort,
+                                    contentDescription = stringResource(R.string.sort),
+                                    active = isNameSort,
+                                    onClick = { showSortMenu = true },
+                                )
+                                DropdownMenu(
+                                    expanded = showSortMenu,
+                                    onDismissRequest = { showSortMenu = false },
+                                ) {
+                                    IconSortOrder.entries.forEach { order ->
+                                        val active = state.filter.sortOrder == order
+                                        DropdownMenuItem(
+                                            text = {
+                                                Text(
+                                                    stringResource(
+                                                        if (order == IconSortOrder.POPULAR) {
+                                                            R.string.icon_sort_popular
+                                                        } else {
+                                                            R.string.icon_sort_name
+                                                        },
+                                                    ),
+                                                )
+                                            },
+                                            trailingIcon = if (active) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                showSortMenu = false
+                                                viewModel.setSortOrder(order)
+                                            },
+                                        )
+                                    }
+                                }
+                            }
+
+                            UtilityIconTile(
+                                icon = Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.variable_axes),
+                                active = axesActive,
+                                onClick = { viewModel.toggleAxesPanel() },
                             )
-                            Text(
-                                text = stringResource(R.string.refresh),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.primary,
+
+                            val (densityIcon, nextViewMode, densityLabel) = when (state.filter.viewMode) {
+                                IconViewMode.LIST -> Triple(
+                                    Icons.Rounded.ViewAgenda,
+                                    IconViewMode.GRID,
+                                    stringResource(R.string.view_list),
+                                )
+                                IconViewMode.GRID -> Triple(
+                                    Icons.Rounded.GridView,
+                                    IconViewMode.COMPACT_GRID,
+                                    stringResource(R.string.view_grid),
+                                )
+                                IconViewMode.COMPACT_GRID -> Triple(
+                                    Icons.Rounded.Apps,
+                                    IconViewMode.LIST,
+                                    stringResource(R.string.view_grid),
+                                )
+                            }
+                            UtilityIconTile(
+                                icon = densityIcon,
+                                contentDescription = densityLabel,
+                                active = false,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    viewModel.setViewMode(nextViewMode)
+                                },
                             )
                         }
+                    }
+
+                    // Expandable live variable axes panel (spacing kept inside animated container for single-step collapse)
+                    AnimatedVisibility(
+                        visible = state.showAxesPanel,
+                        enter = expandVertically(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            expandFrom = Alignment.Top,
+                        ) + fadeIn(animationSpec = tween(durationMillis = 180)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(durationMillis = 220, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Top,
+                        ) + fadeOut(animationSpec = tween(durationMillis = 160)),
+                    ) {
+                        SymbolAxesPanel(
+                            axes = state.filter.axes,
+                            onChange = viewModel::updateAxes,
+                            onReset = viewModel::resetAxes,
+                            modifier = Modifier.padding(top = 10.dp),
+                        )
                     }
                 }
             }
@@ -452,7 +528,7 @@ fun IconsScreen(
         }
     }
 
-        if (showSideDetailPane && selected != null) {
+        if (isWideScreen && selected != null) {
             VerticalDivider()
             Surface(
                 modifier = Modifier
@@ -518,33 +594,64 @@ fun IconsScreen(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ViewModePill(
-    current: IconViewMode,
-    onSelect: (IconViewMode) -> Unit,
+private fun CategoryTile(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween)) {
-        ToggleButton(
-            checked = current == IconViewMode.LIST,
-            onCheckedChange = { onSelect(IconViewMode.LIST) },
-            shapes = ButtonGroupDefaults.connectedLeadingButtonShapes(),
-        ) {
-            Icon(Icons.Rounded.ViewAgenda, contentDescription = stringResource(R.string.view_list), modifier = Modifier.size(18.dp))
-        }
-        ToggleButton(
-            checked = current == IconViewMode.GRID,
-            onCheckedChange = { onSelect(IconViewMode.GRID) },
-            shapes = ButtonGroupDefaults.connectedMiddleButtonShapes(),
-        ) {
-            Icon(Icons.Rounded.GridView, contentDescription = stringResource(R.string.view_grid), modifier = Modifier.size(18.dp))
-        }
-        ToggleButton(
-            checked = current == IconViewMode.COMPACT_GRID,
-            onCheckedChange = { onSelect(IconViewMode.COMPACT_GRID) },
-            shapes = ButtonGroupDefaults.connectedTrailingButtonShapes(),
-        ) {
-            Icon(Icons.Rounded.Apps, contentDescription = "Compact", modifier = Modifier.size(18.dp))
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerLow
+        },
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelLarge,
+            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+            color = if (selected) {
+                MaterialTheme.colorScheme.onSecondaryContainer
+            } else {
+                MaterialTheme.colorScheme.onSurfaceVariant
+            },
+            maxLines = 1,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
+        )
+    }
+}
+
+@Composable
+private fun UtilityIconTile(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    contentDescription: String,
+    active: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(10.dp),
+        color = if (active) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        modifier = Modifier.size(36.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (active) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurfaceVariant
+                },
+                modifier = Modifier.size(20.dp),
+            )
         }
     }
 }
