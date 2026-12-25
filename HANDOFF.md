@@ -48,7 +48,7 @@ app/src/main/
 ├── kotlin/dev/iamqwert/fonts/
 │   ├── FontsApp.kt                       # Application 容器，持有 Api / Cache / Repo / PreferencesStore
 │   ├── MainActivity.kt                   # 原生 SplashScreen 退出动效、enableEdgeToEdge()、FontsTheme
-│   ├── NavigationKeys.kt                 # HomeRoute, FontDetailRoute, FontCompareRoute, LibraryRoute, BagRoute
+│   ├── NavigationKeys.kt                 # HomeRoute, FontDetailRoute, FontCompareRoute, LibraryRoute, BagRoute, NotoRoute
 │   ├── Navigation.kt                     # Navigation 3 NavDisplay（含预测性返回）+ 自适应 Rail/FloatingNavBar + Snackbar
 │   ├── data/
 │   │   ├── model/
@@ -59,7 +59,8 @@ app/src/main/
 │   │   ├── local/
 │   │   │   ├── PreferencesStore.kt       # DataStore: 主题模式 / 购物袋 / 收藏历史 / 预览文本
 │   │   │   ├── BaselineCatalog.kt        # 精简离线基线（防止冷启动空白）
-│   │   │   └── KnowledgeCatalog.kt       # 离线中英双语排版指南、术语表与常见问题
+│   │   │   ├── KnowledgeCatalog.kt       # 离线中英双语排版指南、术语表与常见问题
+│   │   │   └── NotoCatalog.kt            # Noto 全球多语言专题目录与书写系统样本
 │   │   ├── remote/
 │   │   │   └── GoogleFontsApi.kt         # 免 Key 拉取 metadata/fonts、metadata/icons、css2 TTF、GitHub 可变 TTF、静态 SVG
 │   │   ├── cache/
@@ -84,7 +85,7 @@ app/src/main/
 │       │   ├── FontPreviewText.kt        # 异步加载真实 TTF 预览文本
 │       │   └── CodeSnippetCard.kt        # Material 3 Expressive 代码卡片（换行开关、8 行折叠展开、一键复制、自由选中）
 │       ├── icons/                        # IconsViewModel.kt, IconsScreen.kt, IconDetailSheet.kt
-│       ├── fonts/                        # FontsViewModel.kt, FontsScreen.kt, FontDetailScreen.kt, FontCompareScreen.kt
+│       ├── fonts/                        # FontsViewModel.kt, FontsScreen.kt, FontDetailScreen.kt, FontCompareScreen.kt, NotoScreen.kt
 │       ├── knowledge/                    # KnowledgeScreen.kt (Guides / Glossary / FAQ + Article Sheet)
 │       ├── library/                      # LibraryViewModel.kt, LibraryScreen.kt
 │       └── bag/                          # BagViewModel.kt, BagScreen.kt
@@ -98,7 +99,8 @@ app/src/test/kotlin/dev/iamqwert/fonts/
 ├── CodeGeneratorsTest.kt                 # SymbolAxes URL 段、负 viewBox 偏移、ImageVector DSL、Web link 单测
 ├── FontCompareTest.kt                    # 多字体并排对比状态单测
 ├── LibraryStateTest.kt                   # 收藏与浏览历史状态单测
-└── KnowledgeCatalogTest.kt               # 双语 Knowledge 目录与搜索过滤单测
+├── KnowledgeCatalogTest.kt               # 双语 Knowledge 目录与搜索过滤单测
+└── NotoCatalogTest.kt                    # Noto 书写系统目录与筛选匹配单测
 ```
 
 ## 4. 关键技术细节（后续 Agent 必读）
@@ -133,9 +135,10 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
 ## 6. 当前状态与验证结果
 
 - **P0 / P1 / P2 已全部完成并真机验收通过**：包含 MVP、双栏宽屏、Material Icons 5 变体、完整 Filters、多字体并排对比、收藏与浏览历史、Knowledge & FAQ、原生启动遮罩、Navigation 3 预测性返回、M3E 下拉刷新与全部 UX 细节修复。
-- **编译与单测**：Debug / Release + 全部 4 组单元测试（`CodeGeneratorsTest`、`FontCompareTest`、`LibraryStateTest`、`KnowledgeCatalogTest`）通过，**0 条警告**。
+- **P3.1 Noto 全球多语言专题页已完成（`eb01674`）**：`NotoScreen` / `NotoCatalog` / `NotoRoute` 已以 Fonts 页二级入口接入，并附 `NotoCatalogTest`。
+- **Release 发版前加固已完成**：`release` 构建已开启 `isMinifyEnabled = true` 与 `isShrinkResources = true`；全部 24 个 `@Serializable` 模型与路由键已核对受 `proguard-rules.pro` 保护；`FileExporter` 已补齐 `MediaStore.Downloads` 写入失败清理及 `FileProvider` 分享 `ClipData` / 主线程启动。
 
-## 7. 下一阶段（P3）
+## 7. 待完成（v1.0.0 正式发版）
 
-1. **Noto 全球多语言专题页（`NotoScreen`）**：以字体页二级入口接入（保持底部 3 Tab 简洁），展示 Noto 家族概览、按书写系统分类浏览、真实语系样本句预览及一键跳转字体详情/筛选。
-2. **Release 正式发版前验收**：端到端验证 `Selection Bag` 批量导出、Downloads 写入与分享，以及正式 `keystore.properties` 签名。
+1. **生成正式签名密钥**：项目根目录尚无 `release.jks`（当前 `assembleRelease` 会自动回退 `debug` 签名），按 `keystore.properties` 生成 `release.jks` 后构建正式签名 Release APK。
+2. **Release 包真机端到端验收**：安装 `app-release.apk`，实测 `Selection Bag` 批量导出、Downloads 写入、FileProvider 分享、Noto 专题页及混淆后的路由/序列化稳定性。
