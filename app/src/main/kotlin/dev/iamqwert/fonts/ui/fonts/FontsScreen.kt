@@ -23,6 +23,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BookmarkAdd
@@ -52,8 +55,11 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.rememberBottomSheetState
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -87,6 +93,21 @@ fun FontsScreen(
     val defaultPreview = stringResource(R.string.default_font_preview)
     val sampleText = state.filter.previewText.ifBlank { defaultPreview }
     val useMenuSubset = state.filter.previewText.isBlank()
+
+    val previewTextState = rememberTextFieldState(initialText = state.filter.previewText)
+    val latestPreviewText by rememberUpdatedState(state.filter.previewText)
+    LaunchedEffect(state.filter.previewText) {
+        if (previewTextState.text.toString() != state.filter.previewText) {
+            previewTextState.setTextAndPlaceCursorAtEnd(state.filter.previewText)
+        }
+    }
+    LaunchedEffect(previewTextState) {
+        snapshotFlow { previewTextState.text.toString() }.collect { value ->
+            if (value != latestPreviewText) {
+                viewModel.setPreviewText(value)
+            }
+        }
+    }
 
     val activeFilterCount = state.filter.selectedCategories.size +
         (if (state.filter.selectedSubset != null) 1 else 0) +
@@ -187,10 +208,9 @@ fun FontsScreen(
                         verticalArrangement = Arrangement.spacedBy(4.dp),
                     ) {
                         OutlinedTextField(
-                            value = state.filter.previewText,
-                            onValueChange = viewModel::setPreviewText,
+                            state = previewTextState,
                             placeholder = { Text(stringResource(R.string.preview_text_hint)) },
-                            singleLine = true,
+                            lineLimits = TextFieldLineLimits.SingleLine,
                             shape = RoundedCornerShape(16.dp),
                             modifier = Modifier.fillMaxWidth(),
                         )

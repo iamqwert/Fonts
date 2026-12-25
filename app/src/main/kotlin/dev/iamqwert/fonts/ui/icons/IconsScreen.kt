@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,7 +24,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.GridItemSpan
@@ -55,6 +55,7 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
@@ -102,10 +103,14 @@ fun IconsScreen(
         IconViewMode.LIST -> 280.dp
     }
 
+    val selected = state.selectedIcon
+    val showSideDetailPane = isWideScreen && selected != null
+
+    Row(modifier = modifier.fillMaxSize()) {
     PullToRefreshBox(
         isRefreshing = state.isRefreshing,
         onRefresh = { viewModel.refresh() },
-        modifier = modifier.fillMaxSize(),
+        modifier = Modifier.weight(1f).fillMaxHeight(),
     ) {
         LazyVerticalGrid(
             columns = if (state.filter.viewMode == IconViewMode.LIST) {
@@ -383,9 +388,44 @@ fun IconsScreen(
         }
     }
 
-    // Detail modal sheet
-    val selected = state.selectedIcon
-    if (selected != null) {
+        if (showSideDetailPane && selected != null) {
+            VerticalDivider()
+            Surface(
+                modifier = Modifier
+                    .width(380.dp)
+                    .fillMaxHeight(),
+                color = MaterialTheme.colorScheme.surfaceContainerLowest,
+            ) {
+                IconDetailContent(
+                    icon = selected,
+                    style = state.filter.style,
+                    axes = state.filter.axes,
+                    svg = state.selectedIconSvg,
+                    isLoadingSvg = state.isLoadingSvg,
+                    inBag = state.bag.containsIcon(selected.name, state.filter.style),
+                    typefaceCache = viewModel.typefaceCache,
+                    onAxesChange = { newAxes -> viewModel.updateAxes(newAxes) },
+                    onAxesFinished = { viewModel.refreshSelectedSvg() },
+                    onResetAxes = {
+                        viewModel.resetAxes()
+                        viewModel.refreshSelectedSvg()
+                    },
+                    onToggleBag = { viewModel.toggleIconInBag(selected) },
+                    onExportSvg = { ctx -> viewModel.exportSvg(ctx, selected) },
+                    onExportPng = { ctx, sizePx, tintColor -> viewModel.exportPng(ctx, selected, sizePx, tintColor) },
+                    onExportXml = { ctx -> viewModel.exportVectorXml(ctx, selected) },
+                    onSharePng = { ctx, sizePx, tintColor -> viewModel.sharePng(ctx, selected, sizePx, tintColor) },
+                    onShareSvg = { ctx -> viewModel.shareSvg(ctx, selected) },
+                    onShowMessage = onShowMessage,
+                    showCloseButton = true,
+                    onClose = { viewModel.selectIcon(null) },
+                )
+            }
+        }
+    }
+
+    // Detail modal sheet on compact screens
+    if (!isWideScreen && selected != null) {
         IconDetailSheet(
             icon = selected,
             style = state.filter.style,
@@ -404,9 +444,9 @@ fun IconsScreen(
             },
             onToggleBag = { viewModel.toggleIconInBag(selected) },
             onExportSvg = { ctx -> viewModel.exportSvg(ctx, selected) },
-            onExportPng = { ctx, sizePx -> viewModel.exportPng(ctx, selected, sizePx) },
+            onExportPng = { ctx, sizePx, tintColor -> viewModel.exportPng(ctx, selected, sizePx, tintColor) },
             onExportXml = { ctx -> viewModel.exportVectorXml(ctx, selected) },
-            onSharePng = { ctx, sizePx -> viewModel.sharePng(ctx, selected, sizePx) },
+            onSharePng = { ctx, sizePx, tintColor -> viewModel.sharePng(ctx, selected, sizePx, tintColor) },
             onShareSvg = { ctx -> viewModel.shareSvg(ctx, selected) },
             onShowMessage = onShowMessage,
             onDismiss = { viewModel.selectIcon(null) },

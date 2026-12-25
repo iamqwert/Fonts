@@ -104,12 +104,17 @@ app/src/test/kotlin/dev/iamqwert/fonts/
    - Material Symbols 静态 SVG：`https://fonts.gstatic.com/s/i/short-term/release/materialsymbols{style}/{name}/{axes}/{size}px.svg`
      - `wght=400`、`GRAD=0`、`FILL=0` **必须省略**（全默认时用 `default`）；负数 `GRAD` 用 `gradN25` / `gradN50`。
      - SVG `viewBox` 为 `0 -960 960 960`（负 `minY`），`CodeGenerators` 已自动包裹 `translateY="960"` / `group(translationY = 960f)`，否则导出图标会裁切不可见。
-2. **Material 3 `1.5.0` / Compose BOM `2026.12.00` API 约定（已无编译警告）**：
+2. **Material 3 `1.5.0` / Compose BOM `2026.12.00` API 与布局约定（零编译警告）**：
    - `Slider` 使用 `ExpressiveSlider`（内部使用 `rememberSliderState(value, steps, trackRange = valueRange)`，**参数名是 `trackRange` 不是 `valueRange`**）。
    - `ModalBottomSheet` 状态使用 `rememberBottomSheetState(initialValue = SheetValue.Hidden, enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded))`。
-   - `TopSearchHeader` 搜索框已迁移至 `BasicTextField(state: TextFieldState, lineLimits = TextFieldLineLimits.SingleLine, onKeyboardAction = ...)`。
+   - `TopSearchHeader`、`FontsScreen`（自定义预览文案）与 `FontDetailScreen`（样张输入）均已迁移至 `TextFieldState` 重载；`FontsViewModel` 已与 `PreferencesStore.previewText` 双向持久化绑定（250ms 防抖保存）。
+   - 宽屏（`>= 600.dp`）支持双栏布局：`IconsScreen` 右侧嵌入 `380.dp` `IconDetailContent` 侧栏，`Navigation` + `FontDetailScreen(isEmbeddedPane = true)` 右侧嵌入 `420.dp` 字体详情侧栏；窄屏保持 `ModalBottomSheet` / Navigation 3 路由入栈。
+   - `IconDetailContent` 支持自定义 PNG 导出尺寸（`256 / 512 / 1024px`）与 6 组色板（黑/白/主题主色/品牌蓝红绿），预览与导出着色联动。
    - `FontDetailScreen` 样张 `lineHeight` 为 `specimenSizeSp * 1.38f`，避免手写/花体字体上下指南线重叠。
    - `TopSearchHeader` 的主题切换图标接收解析后的 `isDarkTheme: Boolean`（而非 `ThemeMode`），确保 `SYSTEM` 深色模式下正确显示太阳图标。
+3. **R8 与 JDK 27 静音配置**：
+   - `app/proguard-rules.pro` 已配置 `kotlinx-serialization` 模型、Navigation 3 `@Serializable` 路由键及 OkHttp/Okio 可选依赖保持规则。
+   - `gradle.properties`（`org.gradle.jvmargs`）与 `gradlew.bat` / `gradlew`（`DEFAULT_JVM_OPTS`）均已添加 `--enable-native-access=ALL-UNNAMED`，消除 JDK 24+ 下 Gradle `native-platform` 的受限方法警告。
 
 ## 5. 构建、测试与真机调试命令
 
@@ -139,32 +144,21 @@ android screen capture -o .\screen.png
 
 ## 6. 当前状态与验证结果
 
-- **编译与警告**：`.\gradlew.bat testDebugUnitTest assembleDebug --no-daemon --warning-mode=summary` **通过**（`BUILD SUCCESSFUL in 18s`，0 条 Kotlin/AGP/Gradle 警告；仅保留 JDK 启动器自身对 Gradle native-platform 的 `--enable-native-access` 提示）。
+- **版本控制**：已初始化本地 Git 仓库（`main` 分支），基线提交 `81b16b0`（`chore: initial MVP baseline`），随后合入 P1 体验与宽屏双栏提交。
+- **编译、R8 与警告**：`.\gradlew.bat testDebugUnitTest assembleDebug assembleRelease --no-daemon --warning-mode=summary` **通过**，0 条 Kotlin/AGP/Gradle/R8 警告，且 JDK 27 的 `native-platform` 原生访问警告已完全消除。
 - **单元测试**：`CodeGeneratorsTest` 全部通过。
-- **真机验证**：已在 1200×2608 无线 ADB 真机验证以下流程（无崩溃日志）：
-  - `Icons` 首页（深色 / 浅色 Edge-to-Edge、3,949 图标实时渲染、可变轴面板）
-  - `IconDetailSheet`（预览卡对比度、单行 `SVG / PNG 512 / XML` 导出按钮、新 `rememberBottomSheetState` + `ExpressiveSlider`）
-  - `Fonts` 列表（1,961 字体实时 TTF 预览、`defaultSort` 排序 `Roboto` 居首、紧凑 `VF · 2` 角标）
-  - `FontDetailScreen`（`Roboto` 可变 TTF 样张与可变轴区）
-- **产物**：`app/build/outputs/apk/debug/app-debug.apk`（Debug 未混淆约 67 MB，主因 `material-icons-extended`）。
+- **真机验证**：已在 1200×2608 无线 ADB 真机验证核心浏览链路（`Icons` 首页、`IconDetailSheet`、`Fonts` 列表、`FontDetailScreen` 无崩溃日志）。
+- **产物**：`app/build/outputs/apk/debug/app-debug.apk` 与 R8 压缩后的 `app/build/outputs/apk/release/app-release-unsigned.apk`。
 
 ## 7. 已知限制与推荐后续工作
 
 ### 已知限制
-- `PreferencesStore.previewText` 已定义但尚未与 `FontsViewModel` 的预览文字双向持久化绑定。
-- `FontsScreen` 的 `OutlinedTextField`（自定义预览文本）和 `FontDetailScreen` 的 `OutlinedTextField` 仍使用 `value/onValueChange` 重载（当前 BOM 下暂未报警告，后续 M3 升级时可按需迁移至 `TextFieldState`）。
 - 导出文件目前走 `MediaStore.Downloads`（免权限）+ `FileProvider` 系统分享；未接入自定义目录的 SAF `CreateDocument` 选择器。
-- `BagScreen` 的空态/非空态及端到端导出（真实写入 Downloads 并打开分享面板）尚未在真机自动化测试中逐一验证。
+- `BagScreen` 的空态/非空态及端到端导出（真实写入 Downloads 并打开分享面板）尚未在真机中逐一完成回归验收。
 - `android layout` 在当前真机上曾出现 instrumentation server 通信错误，UI 核验主要依赖 `android screen capture` + 人工坐标点击。
-- Release 签名配置（`signingConfig`）尚未配置；若要发布正式包需补充 keystore 与 ProGuard 规则核验（尤其 `kotlinx-serialization` + `OkHttp` + R8）。
-- 尚未初始化 Git 仓库或提交记录。
+- Release 签名配置（`signingConfig`）尚未配置；若要发布正式包需补充 keystore 并在 Release 包上实测运行。
 
 ### 推荐下一步（按优先级）
-1. **完善端到端验收**：在真机测试 `Selection Bag` 增删与汇总代码复制、`Fonts` 筛选弹窗、搜索输入/清除、以及 SVG/PNG/XML/TTF 实际写入 Downloads。
-2. **Release 包验证**：执行 `assembleRelease` 验证 R8 规则与最终安装包体积（预计相比 Debug 显著下降）。
-3. **补齐体验细节**：
-   - 将自定义预览文本接入 `PreferencesStore.previewText` 持久化；
-   - `Icons` 与 `Fonts` 详情页在宽屏（`>= 600.dp`）下升级为真双栏 `ListDetailPaneScaffold`；
-   - `SymbolGlyph` 可按需增加 `opsz`/颜色选择器导出自定义配色 PNG。
-4. **扩展模块（原始 PWA 对齐）**：按需补齐 `Noto` 字体专题筛选、`Knowledge` 排版文章、`FAQ`、多字体并排对比视图与收藏历史。
-5. **版本控制与清理**：确认需要后执行 `git init` 建立基线提交（注意将 `local.properties`、`build/` 保持在 `.gitignore`）。
+1. **真机端到端验收**：在真机测试 `Selection Bag` 增删与汇总代码复制、`Fonts` 筛选弹窗、预览文本持久化重进恢复、宽屏/横屏双栏详情、以及自定义尺寸/颜色 PNG 与 SVG/XML/TTF 写入 Downloads。
+2. **Release 签名与真机回归**：补充 `signingConfig` 并在真机实测 R8 混淆后的 `release` 包（核验 JSON 序列化、Navigation 3 路由恢复与导出）。
+3. **P2 扩展模块（原始 PWA 对齐）**：按需补齐 `Noto` 字体专题筛选、`Knowledge` 排版文章、`FAQ`、多字体并排对比视图与收藏历史。

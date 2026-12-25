@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.iamqwert.fonts.data.cache.TypefaceCache
+import dev.iamqwert.fonts.data.local.PreferencesStore
 import dev.iamqwert.fonts.data.model.AxisRegistryEntry
 import dev.iamqwert.fonts.data.model.BagFontItem
 import dev.iamqwert.fonts.data.model.FontFamilyItem
@@ -15,10 +16,13 @@ import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.FontsRepository
 import dev.iamqwert.fonts.export.FileExporter
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -39,11 +43,13 @@ data class FontsUiState(
 class FontsViewModel(
     private val fontsRepository: FontsRepository,
     private val bagRepository: BagRepository,
+    private val preferencesStore: PreferencesStore,
 ) : ViewModel() {
     val typefaceCache: TypefaceCache get() = fontsRepository.typefaceCache
 
     private val filter = MutableStateFlow(FontFilterState())
     private val showFiltersSheet = MutableStateFlow(false)
+    private var previewTextSaveJob: Job? = null
 
     val uiState: StateFlow<FontsUiState> = combine(
         filter,
@@ -105,6 +111,14 @@ class FontsViewModel(
 
     init {
         viewModelScope.launch {
+            val savedPreview = preferencesStore.previewText.first()
+            if (savedPreview.isNotEmpty()) {
+                filter.update { current ->
+                    if (current.previewText.isEmpty()) current.copy(previewText = savedPreview) else current
+                }
+            }
+        }
+        viewModelScope.launch {
             fontsRepository.loadInitial()
         }
     }
@@ -119,6 +133,11 @@ class FontsViewModel(
 
     fun setPreviewText(text: String) {
         filter.update { it.copy(previewText = text) }
+        previewTextSaveJob?.cancel()
+        previewTextSaveJob = viewModelScope.launch {
+            delay(250)
+            preferencesStore.setPreviewText(text)
+        }
     }
 
     fun setPreviewSize(sizeSp: Float) {
@@ -206,10 +225,11 @@ class FontsViewModel(
     class Factory(
         private val fontsRepository: FontsRepository,
         private val bagRepository: BagRepository,
+        private val preferencesStore: PreferencesStore,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
-            return FontsViewModel(fontsRepository, bagRepository) as T
+            return FontsViewModel(fontsRepository, bagRepository, preferencesStore) as T
         }
     }
 }

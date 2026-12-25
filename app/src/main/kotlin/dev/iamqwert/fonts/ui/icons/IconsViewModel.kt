@@ -205,20 +205,30 @@ class IconsViewModel(
         return FileExporter.saveToDownloads(context, fileName, "application/xml", xml.toByteArray(), "Fonts/Icons")
     }
 
-    suspend fun exportPng(context: Context, icon: SymbolIconItem, sizePx: Int = 512): Result<String> {
+    suspend fun exportPng(
+        context: Context,
+        icon: SymbolIconItem,
+        sizePx: Int = 512,
+        tintColor: Int = Color.BLACK,
+    ): Result<String> {
         val f = filter.value
         val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
             ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
-        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = Color.BLACK)
+        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = tintColor)
         val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
         return FileExporter.saveToDownloads(context, fileName, "image/png", bytes, "Fonts/Icons")
     }
 
-    suspend fun sharePng(context: Context, icon: SymbolIconItem, sizePx: Int = 512): Result<Unit> {
+    suspend fun sharePng(
+        context: Context,
+        icon: SymbolIconItem,
+        sizePx: Int = 512,
+        tintColor: Int = Color.BLACK,
+    ): Result<Unit> {
         val f = filter.value
         val tf = typefaceCache.getSymbolTypeface(f.style, f.axes)
             ?: return Result.failure(IllegalStateException("Symbol font not loaded yet"))
-        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = Color.BLACK)
+        val bytes = FileExporter.renderSymbolPng(icon.glyph, tf, sizePx = sizePx, tintColor = tintColor)
         val fileName = "${icon.name}_${f.style.name.lowercase()}_${sizePx}px.png"
         return FileExporter.shareBytes(context, fileName, "image/png", bytes)
     }

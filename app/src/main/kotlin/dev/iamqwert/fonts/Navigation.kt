@@ -13,6 +13,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.TextFields
@@ -25,6 +26,7 @@ import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
+import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,7 +43,6 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.NavDisplay
-import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.bag.BagScreen
 import dev.iamqwert.fonts.ui.bag.BagViewModel
 import dev.iamqwert.fonts.ui.components.FloatingNavBar
@@ -69,7 +70,7 @@ fun MainNavigation(
         factory = IconsViewModel.Factory(app.iconsRepository, app.bagRepository),
     )
     val fontsViewModel: FontsViewModel = viewModel(
-        factory = FontsViewModel.Factory(app.fontsRepository, app.bagRepository),
+        factory = FontsViewModel.Factory(app.fontsRepository, app.bagRepository, app.preferencesStore),
     )
     val bagViewModel: BagViewModel = viewModel(
         factory = BagViewModel.Factory(app.bagRepository, app.typefaceCache),
@@ -90,6 +91,7 @@ fun MainNavigation(
             onBack = { backStack.removeLastOrNull() },
             entryProvider = entryProvider {
                 entry<HomeRoute> {
+                    var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val isWideScreen = maxWidth >= 600.dp
 
@@ -109,14 +111,40 @@ fun MainNavigation(
                                         onShowMessage = showMessage,
                                         isWideScreen = isWideScreen,
                                     )
-                                    MainTab.FONTS -> FontsScreen(
-                                        viewModel = fontsViewModel,
-                                        isDarkTheme = isDarkTheme,
-                                        onToggleTheme = onToggleTheme,
-                                        onOpenBag = { backStack.add(BagRoute) },
-                                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
-                                        isWideScreen = isWideScreen,
-                                    )
+                                    MainTab.FONTS -> if (isWideScreen) {
+                                        Row(modifier = Modifier.fillMaxSize()) {
+                                            FontsScreen(
+                                                viewModel = fontsViewModel,
+                                                isDarkTheme = isDarkTheme,
+                                                onToggleTheme = onToggleTheme,
+                                                onOpenBag = { backStack.add(BagRoute) },
+                                                onOpenFontDetail = { family -> selectedWideFontFamily = family },
+                                                isWideScreen = true,
+                                                modifier = Modifier.weight(1f).fillMaxHeight(),
+                                            )
+                                            val activeFamily = selectedWideFontFamily
+                                            if (activeFamily != null) {
+                                                VerticalDivider()
+                                                FontDetailScreen(
+                                                    familyName = activeFamily,
+                                                    viewModel = fontsViewModel,
+                                                    onBack = { selectedWideFontFamily = null },
+                                                    onShowMessage = showMessage,
+                                                    isEmbeddedPane = true,
+                                                    modifier = Modifier.width(420.dp).fillMaxHeight(),
+                                                )
+                                            }
+                                        }
+                                    } else {
+                                        FontsScreen(
+                                            viewModel = fontsViewModel,
+                                            isDarkTheme = isDarkTheme,
+                                            onToggleTheme = onToggleTheme,
+                                            onOpenBag = { backStack.add(BagRoute) },
+                                            onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                                            isWideScreen = false,
+                                        )
+                                    }
                                 }
                             }
                         }

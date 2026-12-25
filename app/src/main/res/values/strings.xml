@@ -89,6 +89,7 @@
     <string name="axis_grad">Grade</string>
     <string name="axis_opsz">Optical Size</string>
     <string name="png_size">PNG size</string>
+    <string name="png_color">PNG color</string>
     <string name="no_results">No matches found</string>
     <string name="no_results_hint">Try a different search term or clear active filters.</string>
     <string name="clear_filters">Clear filters</string>

@@ -89,6 +89,7 @@
     <string name="axis_grad">粗细微调 GRAD</string>
     <string name="axis_opsz">光学尺寸 opsz</string>
     <string name="png_size">PNG 尺寸</string>
+    <string name="png_color">PNG 颜色</string>
     <string name="no_results">未找到匹配结果</string>
     <string name="no_results_hint">试试其他关键词，或清除当前筛选条件。</string>
     <string name="clear_filters">清除筛选</string>

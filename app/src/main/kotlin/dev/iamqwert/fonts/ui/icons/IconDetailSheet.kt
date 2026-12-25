@@ -2,6 +2,8 @@ package dev.iamqwert.fonts.ui.icons
 
 import android.content.Context
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,12 +16,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Download
@@ -32,11 +37,11 @@ import androidx.compose.material3.CircularWavyProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
@@ -44,13 +49,17 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -65,6 +74,9 @@ import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.SymbolGlyph
+import dev.iamqwert.fonts.ui.theme.BrandBlue
+import dev.iamqwert.fonts.ui.theme.BrandGreen
+import dev.iamqwert.fonts.ui.theme.BrandRed
 import kotlinx.coroutines.launch
 
 @OptIn(
@@ -86,9 +98,9 @@ fun IconDetailSheet(
     onResetAxes: () -> Unit,
     onToggleBag: () -> Unit,
     onExportSvg: suspend (Context) -> Result<String>,
-    onExportPng: suspend (Context, Int) -> Result<String>,
+    onExportPng: suspend (Context, Int, Int) -> Result<String>,
     onExportXml: suspend (Context) -> Result<String>,
-    onSharePng: suspend (Context, Int) -> Result<Unit>,
+    onSharePng: suspend (Context, Int, Int) -> Result<Unit>,
     onShareSvg: suspend (Context) -> Result<Unit>,
     onShowMessage: (String) -> Unit,
     onDismiss: () -> Unit,
@@ -97,19 +109,101 @@ fun IconDetailSheet(
         initialValue = SheetValue.Hidden,
         enabledValues = setOf(SheetValue.Hidden, SheetValue.Expanded),
     )
+
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        sheetState = sheetState,
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    ) {
+        IconDetailContent(
+            icon = icon,
+            style = style,
+            axes = axes,
+            svg = svg,
+            isLoadingSvg = isLoadingSvg,
+            inBag = inBag,
+            typefaceCache = typefaceCache,
+            onAxesChange = onAxesChange,
+            onAxesFinished = onAxesFinished,
+            onResetAxes = onResetAxes,
+            onToggleBag = onToggleBag,
+            onExportSvg = onExportSvg,
+            onExportPng = onExportPng,
+            onExportXml = onExportXml,
+            onSharePng = onSharePng,
+            onShareSvg = onShareSvg,
+            onShowMessage = onShowMessage,
+            showCloseButton = false,
+            onClose = onDismiss,
+        )
+    }
+}
+
+@OptIn(
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
+@Composable
+fun IconDetailContent(
+    icon: SymbolIconItem,
+    style: SymbolStyle,
+    axes: SymbolAxes,
+    svg: String?,
+    isLoadingSvg: Boolean,
+    inBag: Boolean,
+    typefaceCache: TypefaceCache,
+    onAxesChange: (SymbolAxes) -> Unit,
+    onAxesFinished: () -> Unit,
+    onResetAxes: () -> Unit,
+    onToggleBag: () -> Unit,
+    onExportSvg: suspend (Context) -> Result<String>,
+    onExportPng: suspend (Context, Int, Int) -> Result<String>,
+    onExportXml: suspend (Context) -> Result<String>,
+    onSharePng: suspend (Context, Int, Int) -> Result<Unit>,
+    onShareSvg: suspend (Context) -> Result<Unit>,
+    onShowMessage: (String) -> Unit,
+    showCloseButton: Boolean,
+    onClose: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val haptics = LocalHapticFeedback.current
     var invertPreview by remember { mutableStateOf(false) }
+    var pngSizePx by remember { mutableIntStateOf(512) }
+    var selectedSwatchIndex by remember { mutableIntStateOf(0) }
+
+    val primaryColor = MaterialTheme.colorScheme.primary
+    val onSurfaceColor = MaterialTheme.colorScheme.onSurface
+    // Index 0 = Auto (adaptive preview, black/white export); 1..5 = explicit export colors
+    val colorSwatches = remember(primaryColor) {
+        listOf(
+            Color(0xFF000000),
+            Color(0xFFFFFFFF),
+            primaryColor,
+            BrandBlue,
+            BrandRed,
+            BrandGreen,
+        )
+    }
 
     val copiedMsg = stringResource(R.string.copied)
 
-    val previewBg = if (invertPreview) {
-        Color(0xFF121316)
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
+    val selectedSwatch = colorSwatches[selectedSwatchIndex]
+    val previewBg = when {
+        selectedSwatchIndex == 1 && !invertPreview -> Color(0xFF1A1C20)
+        invertPreview -> Color(0xFF121316)
+        else -> MaterialTheme.colorScheme.surfaceContainerHighest.copy(alpha = 0.55f)
     }
-    val previewFg = if (invertPreview) Color(0xFFF3F4F6) else MaterialTheme.colorScheme.onSurface
+    val previewFg = when {
+        selectedSwatchIndex == 0 -> if (invertPreview) Color(0xFFF3F4F6) else onSurfaceColor
+        else -> selectedSwatch
+    }
+    val exportTintArgb = when {
+        selectedSwatchIndex == 0 && invertPreview -> android.graphics.Color.WHITE
+        selectedSwatchIndex == 0 -> android.graphics.Color.BLACK
+        else -> selectedSwatch.toArgb()
+    }
 
     val htmlSnippet = remember(icon, style, axes) {
         CodeGenerators.iconHtmlSnippet(icon, style, axes)
@@ -121,222 +215,304 @@ fun IconDetailSheet(
         svg?.let { CodeGenerators.svgToComposeImageVector(it, icon.name) }
     }
 
-    ModalBottomSheet(
-        onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+            .then(if (showCloseButton) Modifier.statusBarsPadding().padding(top = 12.dp) else Modifier)
+            .padding(horizontal = 20.dp)
+            .navigationBarsPadding()
+            .padding(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .verticalScroll(rememberScrollState())
-                .padding(horizontal = 20.dp)
-                .navigationBarsPadding()
-                .padding(bottom = 24.dp),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        // Header
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
-            // Header
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
-                    Text(
-                        "${style.displayName} · ${icon.name} · U+${icon.codepointHex}",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                }
+            Column(modifier = Modifier.weight(1f)) {
+                Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
+                Text(
+                    "${style.displayName} · ${icon.name} · U+${icon.codepointHex}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { invertPreview = !invertPreview }) {
                     Icon(
                         imageVector = Icons.Rounded.Contrast,
                         contentDescription = stringResource(R.string.preview_bg_toggle),
                     )
                 }
-            }
-
-            // Large live variable preview card
-            Surface(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(176.dp),
-                shape = RoundedCornerShape(28.dp),
-                color = previewBg,
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    SymbolGlyph(
-                        glyph = icon.glyph,
-                        style = style,
-                        axes = axes,
-                        typefaceCache = typefaceCache,
-                        size = 112.dp,
-                        tint = previewFg,
-                        fallbackLabel = icon.name,
-                    )
+                if (showCloseButton) {
+                    IconButton(onClick = onClose) {
+                        Icon(
+                            imageVector = Icons.Rounded.Close,
+                            contentDescription = stringResource(R.string.close),
+                        )
+                    }
                 }
             }
+        }
 
-            // Primary action buttons
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(10.dp),
+        // Large live variable preview card
+        Surface(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(176.dp),
+            shape = RoundedCornerShape(28.dp),
+            color = previewBg,
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                SymbolGlyph(
+                    glyph = icon.glyph,
+                    style = style,
+                    axes = axes,
+                    typefaceCache = typefaceCache,
+                    size = 112.dp,
+                    tint = previewFg,
+                    fallbackLabel = icon.name,
+                )
+            }
+        }
+
+        // Primary action buttons
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Button(
+                onClick = {
+                    haptics.performHapticFeedback(HapticFeedbackType.Confirm)
+                    onToggleBag()
+                },
+                modifier = Modifier.weight(1f),
+                shape = CircleShape,
             ) {
-                Button(
-                    onClick = {
-                        haptics.performHapticFeedback(HapticFeedbackType.Confirm)
-                        onToggleBag()
-                    },
-                    modifier = Modifier.weight(1f),
-                    shape = CircleShape,
-                ) {
-                    Icon(
-                        imageVector = if (inBag) Icons.Rounded.RemoveShoppingCart else Icons.Rounded.AddShoppingCart,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp),
-                    )
-                    Spacer(Modifier.size(8.dp))
-                    Text(stringResource(if (inBag) R.string.remove_from_bag else R.string.add_to_bag))
-                }
-                FilledTonalButton(
-                    onClick = {
-                        scope.launch {
-                            val res = onShareSvg(context)
-                            if (res.isFailure) {
-                                onSharePng(context, 512).onFailure { err ->
-                                    onShowMessage(context.getString(R.string.export_failed, err.message ?: ""))
-                                }
+                Icon(
+                    imageVector = if (inBag) Icons.Rounded.RemoveShoppingCart else Icons.Rounded.AddShoppingCart,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.size(8.dp))
+                Text(stringResource(if (inBag) R.string.remove_from_bag else R.string.add_to_bag))
+            }
+            FilledTonalButton(
+                onClick = {
+                    scope.launch {
+                        val res = onShareSvg(context)
+                        if (res.isFailure) {
+                            onSharePng(context, pngSizePx, exportTintArgb).onFailure { err ->
+                                onShowMessage(context.getString(R.string.export_failed, err.message ?: ""))
                             }
                         }
-                    },
-                    shape = CircleShape,
-                ) {
-                    Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.size(6.dp))
-                    Text(stringResource(R.string.share))
-                }
-            }
-
-            // File export actions (single crisp row)
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    }
+                },
+                shape = CircleShape,
             ) {
-                AssistChip(
-                    onClick = {
-                        scope.launch {
-                            onExportSvg(context).fold(
-                                onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
-                                onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
-                            )
-                        }
-                    },
-                    label = { Text("SVG", maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Rounded.Download, null, Modifier.size(16.dp)) },
-                    shape = CircleShape,
-                    modifier = Modifier.weight(1f),
-                )
-                AssistChip(
-                    onClick = {
-                        scope.launch {
-                            onExportPng(context, 512).fold(
-                                onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
-                                onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
-                            )
-                        }
-                    },
-                    label = { Text("PNG 512", maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Rounded.Image, null, Modifier.size(16.dp)) },
-                    shape = CircleShape,
-                    modifier = Modifier.weight(1f),
-                )
-                AssistChip(
-                    onClick = {
-                        scope.launch {
-                            onExportXml(context).fold(
-                                onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
-                                onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
-                            )
-                        }
-                    },
-                    label = { Text("XML", maxLines = 1) },
-                    leadingIcon = { Icon(Icons.Rounded.Code, null, Modifier.size(16.dp)) },
-                    shape = CircleShape,
-                    modifier = Modifier.weight(1f),
-                )
+                Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.size(6.dp))
+                Text(stringResource(R.string.share))
             }
+        }
 
-            // Live Variable Axes inside sheet
-            SymbolAxesPanel(
-                axes = axes,
-                onChange = onAxesChange,
-                onReset = onResetAxes,
-                onChangeFinished = onAxesFinished,
+        // File export actions (single crisp row)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AssistChip(
+                onClick = {
+                    scope.launch {
+                        onExportSvg(context).fold(
+                            onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
+                            onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
+                        )
+                    }
+                },
+                label = { Text("SVG", maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.Download, null, Modifier.size(16.dp)) },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f),
             )
+            AssistChip(
+                onClick = {
+                    scope.launch {
+                        onExportPng(context, pngSizePx, exportTintArgb).fold(
+                            onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
+                            onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
+                        )
+                    }
+                },
+                label = { Text("PNG $pngSizePx", maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.Image, null, Modifier.size(16.dp)) },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f),
+            )
+            AssistChip(
+                onClick = {
+                    scope.launch {
+                        onExportXml(context).fold(
+                            onSuccess = { path -> onShowMessage(context.getString(R.string.saved_file, path)) },
+                            onFailure = { e -> onShowMessage(context.getString(R.string.export_failed, e.message ?: "")) },
+                        )
+                    }
+                },
+                label = { Text("XML", maxLines = 1) },
+                leadingIcon = { Icon(Icons.Rounded.Code, null, Modifier.size(16.dp)) },
+                shape = CircleShape,
+                modifier = Modifier.weight(1f),
+            )
+        }
 
-            // Tags
-            if (icon.tags.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(stringResource(R.string.tags), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        icon.tags.take(12).forEach { tag ->
-                            SuggestionChip(
-                                onClick = {
-                                    FileExporter.copyText(context, "tag", tag)
-                                    onShowMessage(copiedMsg)
-                                },
-                                label = { Text(tag, style = MaterialTheme.typography.labelSmall) },
+        // PNG export options: size + tint color swatches
+        Surface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(20.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+        ) {
+            Column(
+                modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = stringResource(R.string.png_size),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf(256, 512, 1024).forEach { size ->
+                            FilterChip(
+                                selected = pngSizePx == size,
+                                onClick = { pngSizePx = size },
+                                label = { Text("${size}px", style = MaterialTheme.typography.labelSmall) },
                                 shape = CircleShape,
                             )
                         }
                     }
                 }
-            }
-
-            // Code Snippets
-            CodeSnippetCard(
-                title = stringResource(R.string.code_html),
-                code = htmlSnippet,
-                onCopy = {
-                    FileExporter.copyText(context, icon.name, it)
-                    onShowMessage(copiedMsg)
-                },
-            )
-
-            if (isLoadingSvg) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(vertical = 12.dp),
-                    contentAlignment = Alignment.Center,
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
-                    CircularWavyProgressIndicator()
-                }
-            } else {
-                if (composeImageVector != null) {
-                    CodeSnippetCard(
-                        title = stringResource(R.string.code_image_vector),
-                        code = composeImageVector,
-                        onCopy = {
-                            FileExporter.copyText(context, "${icon.name}.kt", it)
-                            onShowMessage(copiedMsg)
-                        },
+                    Text(
+                        text = stringResource(R.string.png_color),
+                        style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        colorSwatches.forEachIndexed { index, swatchColor ->
+                            val isSelected = selectedSwatchIndex == index
+                            val checkTint = if (swatchColor.luminance() > 0.5f) Color.Black else Color.White
+                            Box(
+                                modifier = Modifier
+                                    .size(28.dp)
+                                    .clip(CircleShape)
+                                    .background(swatchColor)
+                                    .border(
+                                        width = if (isSelected) 2.dp else 1.dp,
+                                        color = if (isSelected) {
+                                            MaterialTheme.colorScheme.primary
+                                        } else {
+                                            MaterialTheme.colorScheme.outlineVariant
+                                        },
+                                        shape = CircleShape,
+                                    )
+                                    .clickable { selectedSwatchIndex = index },
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                if (isSelected) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Check,
+                                        contentDescription = null,
+                                        tint = checkTint,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                        }
+                    }
                 }
-                if (vectorXml != null) {
-                    CodeSnippetCard(
-                        title = stringResource(R.string.code_vector_xml),
-                        code = vectorXml,
-                        onCopy = {
-                            FileExporter.copyText(context, "${icon.name}.xml", it)
-                            onShowMessage(copiedMsg)
-                        },
-                    )
+            }
+        }
+
+        // Live Variable Axes inside sheet
+        SymbolAxesPanel(
+            axes = axes,
+            onChange = onAxesChange,
+            onReset = onResetAxes,
+            onChangeFinished = onAxesFinished,
+        )
+
+        // Tags
+        if (icon.tags.isNotEmpty()) {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(stringResource(R.string.tags), style = MaterialTheme.typography.titleSmall)
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    icon.tags.take(12).forEach { tag ->
+                        SuggestionChip(
+                            onClick = {
+                                FileExporter.copyText(context, "tag", tag)
+                                onShowMessage(copiedMsg)
+                            },
+                            label = { Text(tag, style = MaterialTheme.typography.labelSmall) },
+                            shape = CircleShape,
+                        )
+                    }
                 }
+            }
+        }
+
+        // Code Snippets
+        CodeSnippetCard(
+            title = stringResource(R.string.code_html),
+            code = htmlSnippet,
+            onCopy = {
+                FileExporter.copyText(context, icon.name, it)
+                onShowMessage(copiedMsg)
+            },
+        )
+
+        if (isLoadingSvg) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 12.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                CircularWavyProgressIndicator()
+            }
+        } else {
+            if (composeImageVector != null) {
+                CodeSnippetCard(
+                    title = stringResource(R.string.code_image_vector),
+                    code = composeImageVector,
+                    onCopy = {
+                        FileExporter.copyText(context, "${icon.name}.kt", it)
+                        onShowMessage(copiedMsg)
+                    },
+                )
+            }
+            if (vectorXml != null) {
+                CodeSnippetCard(
+                    title = stringResource(R.string.code_vector_xml),
+                    code = vectorXml,
+                    onCopy = {
+                        FileExporter.copyText(context, "${icon.name}.xml", it)
+                        onShowMessage(copiedMsg)
+                    },
+                )
             }
         }
     }

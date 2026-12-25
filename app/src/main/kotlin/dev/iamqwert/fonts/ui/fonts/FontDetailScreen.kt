@@ -18,10 +18,12 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AddShoppingCart
+import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.RemoveShoppingCart
 import androidx.compose.material.icons.rounded.Share
@@ -41,6 +43,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -81,6 +84,8 @@ fun FontDetailScreen(
     viewModel: FontsViewModel,
     onBack: () -> Unit,
     onShowMessage: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    isEmbeddedPane: Boolean = false,
 ) {
     val state by viewModel.uiState.collectAsState()
     val family = remember(familyName, state.families) {
@@ -94,6 +99,7 @@ fun FontDetailScreen(
 
     if (family == null) {
         Scaffold(
+            modifier = modifier.fillMaxSize(),
             topBar = {
                 LargeTopAppBar(
                     title = { Text(familyName) },
@@ -118,7 +124,10 @@ fun FontDetailScreen(
             family.axes.forEach { put(it.tag, it.defaultValue) }
         }
     }
-    var specimenText by remember(family.family) { mutableStateOf(defaultPreview) }
+    val specimenTextState = rememberTextFieldState(
+        initialText = state.filter.previewText.ifBlank { defaultPreview },
+    )
+    val specimenText = specimenTextState.text.toString()
     var specimenSizeSp by remember(family.family) { mutableFloatStateOf(38f) }
 
     var loadedFile by remember(family.family) { mutableStateOf<File?>(null) }
@@ -141,19 +150,30 @@ fun FontDetailScreen(
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
     Scaffold(
-        modifier = Modifier
+        modifier = modifier
             .fillMaxSize()
-            .nestedScroll(scrollBehavior.nestedScrollConnection),
+            .then(if (isEmbeddedPane) Modifier else Modifier.nestedScroll(scrollBehavior.nestedScrollConnection)),
         topBar = {
-            LargeTopAppBar(
-                title = { Text(family.label) },
-                navigationIcon = {
-                    IconButton(onClick = onBack) {
-                        Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
-                    }
-                },
-                scrollBehavior = scrollBehavior,
-            )
+            if (isEmbeddedPane) {
+                TopAppBar(
+                    title = { Text(family.label) },
+                    actions = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.close))
+                        }
+                    },
+                )
+            } else {
+                LargeTopAppBar(
+                    title = { Text(family.label) },
+                    navigationIcon = {
+                        IconButton(onClick = onBack) {
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))
+                        }
+                    },
+                    scrollBehavior = scrollBehavior,
+                )
+            }
         },
         contentWindowInsets = WindowInsets(0, 0, 0, 0),
     ) { innerPadding ->
@@ -263,8 +283,7 @@ fun FontDetailScreen(
                         modifier = Modifier.fillMaxWidth(),
                     )
                     OutlinedTextField(
-                        value = specimenText,
-                        onValueChange = { specimenText = it },
+                        state = specimenTextState,
                         label = { Text(stringResource(R.string.preview_text)) },
                         shape = RoundedCornerShape(16.dp),
                         modifier = Modifier.fillMaxWidth(),
