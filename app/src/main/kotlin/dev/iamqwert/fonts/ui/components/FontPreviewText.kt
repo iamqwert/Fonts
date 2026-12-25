@@ -34,11 +34,22 @@ fun FontPreviewText(
     useMenuSubset: Boolean = true,
 ) {
     val subsetHint = if (useMenuSubset || text.all { it.code < 128 }) null else text
+    val cachedTypeface = remember(family, weight, subsetHint) {
+        typefaceCache.getCachedPreviewTypeface(
+            family = family,
+            weight = weight,
+            previewText = subsetHint,
+        )
+    }
     var typeface by remember(family, weight) {
-        mutableStateOf<Typeface?>(null)
+        mutableStateOf<Typeface?>(cachedTypeface)
     }
 
     LaunchedEffect(family, weight, subsetHint) {
+        if (cachedTypeface != null) {
+            typeface = cachedTypeface
+            return@LaunchedEffect
+        }
         if (subsetHint != null) {
             delay(250)
         }

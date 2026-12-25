@@ -3,6 +3,7 @@ package dev.iamqwert.fonts
 import android.animation.Animator
 import android.animation.AnimatorListenerAdapter
 import android.animation.ObjectAnimator
+import android.content.Intent
 import android.os.Bundle
 import android.view.View
 import android.view.animation.DecelerateInterpolator
@@ -15,15 +16,23 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.theme.FontsTheme
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private var pendingLaunchTarget by mutableStateOf<AppLaunchTarget?>(null)
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+
+        if (savedInstanceState == null) {
+            pendingLaunchTarget = DeepLinkParser.parseIntent(intent)
+        }
 
         splashScreen.setOnExitAnimationListener { splashView ->
             val fadeOut = ObjectAnimator.ofFloat(splashView, View.ALPHA, 1f, 0f)
@@ -70,6 +79,8 @@ class MainActivity : ComponentActivity() {
                     MainNavigation(
                         app = app,
                         isDarkTheme = isDark,
+                        pendingLaunchTarget = pendingLaunchTarget,
+                        onConsumeLaunchTarget = { pendingLaunchTarget = null },
                         onToggleTheme = {
                             val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
                             scope.launch { app.preferencesStore.setThemeMode(next) }
@@ -77,6 +88,14 @@ class MainActivity : ComponentActivity() {
                     )
                 }
             }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        DeepLinkParser.parseIntent(intent)?.let { target ->
+            pendingLaunchTarget = target
         }
     }
 }

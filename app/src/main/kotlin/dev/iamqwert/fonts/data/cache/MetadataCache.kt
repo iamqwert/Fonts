@@ -4,6 +4,8 @@ import android.content.Context
 import dev.iamqwert.fonts.data.model.FontsCatalogPayload
 import dev.iamqwert.fonts.data.model.IconsCatalogPayload
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
@@ -14,32 +16,45 @@ class MetadataCache(context: Context) {
     private val fontsFile = File(cacheDir, "fonts_catalog.json")
     private val iconsFile = File(cacheDir, "icons_catalog.json")
     private val json = Json { ignoreUnknownKeys = true }
+    private val fontsMutex = Mutex()
+    private val iconsMutex = Mutex()
 
     suspend fun loadFonts(): FontsCatalogPayload? = withContext(Dispatchers.IO) {
-        if (!fontsFile.exists()) return@withContext null
-        runCatching { json.decodeFromString<FontsCatalogPayload>(fontsFile.readText()) }.getOrNull()
+        fontsMutex.withLock {
+            if (!fontsFile.exists()) return@withLock null
+            runCatching { json.decodeFromString<FontsCatalogPayload>(fontsFile.readText()) }.getOrNull()
+        }
     }
 
     suspend fun saveFonts(payload: FontsCatalogPayload) = withContext(Dispatchers.IO) {
-        runCatching {
-            val tmp = File(cacheDir, "fonts_catalog.json.part")
-            tmp.writeText(json.encodeToString(payload))
-            if (fontsFile.exists()) fontsFile.delete()
-            tmp.renameTo(fontsFile)
+        fontsMutex.withLock {
+            writeAtomically(fontsFile, json.encodeToString(payload))
         }
     }
 
     suspend fun loadIcons(): IconsCatalogPayload? = withContext(Dispatchers.IO) {
-        if (!iconsFile.exists()) return@withContext null
-        runCatching { json.decodeFromString<IconsCatalogPayload>(iconsFile.readText()) }.getOrNull()
+        iconsMutex.withLock {
+            if (!iconsFile.exists()) return@withLock null
+            runCatching { json.decodeFromString<IconsCatalogPayload>(iconsFile.readText()) }.getOrNull()
+        }
     }
 
     suspend fun saveIcons(payload: IconsCatalogPayload) = withContext(Dispatchers.IO) {
+        iconsMutex.withLock {
+            writeAtomically(iconsFile, json.encodeToString(payload))
+        }
+    }
+
+    private fun writeAtomically(target: File, content: String) {
+        val tmp = File(cacheDir, "${target.name}.part")
         runCatching {
-            val tmp = File(cacheDir, "icons_catalog.json.part")
-            tmp.writeText(json.encodeToString(payload))
-            if (iconsFile.exists()) iconsFile.delete()
-            tmp.renameTo(iconsFile)
+            tmp.writeText(content)
+            if (target.exists()) target.delete()
+            if (!tmp.renameTo(target)) {
+                tmp.delete()
+            }
+        }.onFailure {
+            tmp.delete()
         }
     }
 }

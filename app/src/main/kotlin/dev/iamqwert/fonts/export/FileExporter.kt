@@ -33,11 +33,13 @@ object FileExporter {
         subDir: String = "Fonts",
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
+            val safeFileName = sanitizeFileName(fileName)
+            val safeSubDir = sanitizeSubDir(subDir)
             val resolver = context.contentResolver
             val values = ContentValues().apply {
-                put(MediaStore.Downloads.DISPLAY_NAME, fileName)
+                put(MediaStore.Downloads.DISPLAY_NAME, safeFileName)
                 put(MediaStore.Downloads.MIME_TYPE, mimeType)
-                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$subDir")
+                put(MediaStore.Downloads.RELATIVE_PATH, "${Environment.DIRECTORY_DOWNLOADS}/$safeSubDir")
                 put(MediaStore.Downloads.IS_PENDING, 1)
             }
             val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
@@ -54,7 +56,7 @@ object FileExporter {
                 resolver.delete(uri, null, null)
                 throw t
             }
-            "/${Environment.DIRECTORY_DOWNLOADS}/$subDir/$fileName"
+            "/${Environment.DIRECTORY_DOWNLOADS}/$safeSubDir/$safeFileName"
         }
     }
 
@@ -64,25 +66,72 @@ object FileExporter {
         mimeType: String,
         bytes: ByteArray,
     ): Result<Unit> = runCatching {
+        val safeFileName = sanitizeFileName(fileName)
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
-            val file = File(dir, fileName)
+            val file = File(dir, safeFileName)
+            val dirCanonical = dir.canonicalPath
+            val fileCanonical = file.canonicalPath
+            require(fileCanonical.startsWith(dirCanonical + File.separator)) {
+                "Invalid export file path"
+            }
             file.writeBytes(bytes)
+            pruneExportCache(dir)
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = mimeType
             putExtra(Intent.EXTRA_STREAM, uri)
-            clipData = ClipData.newRawUri(fileName, uri)
+            clipData = ClipData.newRawUri(safeFileName, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
-        val chooser = Intent.createChooser(intent, fileName).apply {
+        val chooser = Intent.createChooser(intent, safeFileName).apply {
             addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         }
         withContext(Dispatchers.Main) {
             context.startActivity(chooser)
         }
     }
+
+    private fun pruneExportCache(dir: File) {
+        val files = dir.listFiles()?.filter { it.isFile } ?: return
+        if (files.size <= MAX_SHARED_EXPORT_FILES) return
+        files.sortedByDescending { it.lastModified() }
+            .drop(MAX_SHARED_EXPORT_FILES)
+            .forEach { it.delete() }
+    }
+
+    internal fun sanitizeFileName(raw: String, fallback: String = "export"): String {
+        val cleaned = raw
+            .replace('\\', '_')
+            .replace('/', '_')
+            .replace("..", "_")
+            .filter { it.code >= 32 }
+            .replace(INVALID_FILENAME_CHARS, "_")
+            .replace(MULTI_UNDERSCORE, "_")
+            .trim()
+            .trim('.', '_')
+            .take(MAX_FILENAME_LENGTH)
+        return if (cleaned.isBlank() || cleaned.all { it == '_' || it == '.' }) fallback else cleaned
+    }
+
+    internal fun sanitizeSubDir(raw: String, fallback: String = "Fonts"): String {
+        val segments = raw.split('/', '\\')
+            .map { seg ->
+                seg.replace("..", "")
+                    .filter { it.code >= 32 }
+                    .replace(INVALID_FILENAME_CHARS, "_")
+                    .trim()
+                    .trim('.')
+            }
+            .filter { it.isNotBlank() }
+        return if (segments.isEmpty()) fallback else segments.joinToString("/")
+    }
+
+    private const val MAX_SHARED_EXPORT_FILES = 20
+    private const val MAX_FILENAME_LENGTH = 100
+    private val INVALID_FILENAME_CHARS = Regex("""[:*?"<>|]""")
+    private val MULTI_UNDERSCORE = Regex("""_+""")
 
     fun shareText(context: Context, title: String, text: String) {
         val intent = Intent(Intent.ACTION_SEND).apply {

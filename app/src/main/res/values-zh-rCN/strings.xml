@@ -176,4 +176,13 @@
     <string name="noto_style_all">全部</string>
     <string name="noto_style_other">其他</string>
     <string name="noto_all_scripts">全部语系</string>
+
+    <string name="shortcut_icons_short">图标</string>
+    <string name="shortcut_icons_long">浏览 Material Symbols 图标</string>
+    <string name="shortcut_fonts_short">字体</string>
+    <string name="shortcut_fonts_long">浏览 Google Fonts 字体</string>
+    <string name="shortcut_library_short">收藏</string>
+    <string name="shortcut_library_long">打开收藏与历史</string>
+    <string name="shortcut_bag_short">购物袋</string>
+    <string name="shortcut_bag_long">打开购物袋</string>
 </resources>

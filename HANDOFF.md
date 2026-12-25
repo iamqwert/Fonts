@@ -44,10 +44,11 @@
 
 ```text
 app/src/main/
-├── AndroidManifest.xml                   # INTERNET, enableOnBackInvokedCallback="true", adjustResize, FileProvider
+├── AndroidManifest.xml                   # INTERNET, usesCleartextTraffic="false", singleTop, Deep Links, App Shortcuts, FileProvider
 ├── kotlin/dev/iamqwert/fonts/
 │   ├── FontsApp.kt                       # Application 容器，持有 Api / Cache / Repo / PreferencesStore
-│   ├── MainActivity.kt                   # 原生 SplashScreen 退出动效、enableEdgeToEdge()、FontsTheme
+│   ├── DeepLinkParser.kt                 # fonts.google.com 深度链接与桌面快捷方式解析器
+│   ├── MainActivity.kt                   # 原生 SplashScreen 退出动效、enableEdgeToEdge()、onNewIntent 路由、FontsTheme
 │   ├── NavigationKeys.kt                 # HomeRoute, FontDetailRoute, FontCompareRoute, LibraryRoute, BagRoute, NotoRoute
 │   ├── Navigation.kt                     # Navigation 3 NavDisplay（含预测性返回）+ 自适应 Rail/FloatingNavBar + Snackbar
 │   ├── data/
@@ -92,15 +93,19 @@ app/src/main/
 └── res/
     ├── values/ & values-zh-rCN/          # strings.xml 中英双语
     ├── values/ & values-night/           # themes.xml, colors.xml (深/浅色原生 SplashScreen)
-    ├── drawable/ic_brand_family.xml & ic_launcher_{background,foreground,monochrome}.xml
+    ├── drawable/ic_brand_family.xml, ic_launcher_*.xml & ic_shortcut_*.xml
     ├── mipmap-anydpi-v26/ic_launcher{,_round}.xml
-    └── xml/file_paths.xml                # FileProvider 共享目录 (cache/exports, cache/fonts)
+    └── xml/{file_paths,shortcuts}.xml    # FileProvider 共享目录与桌面长按快捷方式
 app/src/test/kotlin/dev/iamqwert/fonts/
 ├── CodeGeneratorsTest.kt                 # SymbolAxes URL 段、负 viewBox 偏移、ImageVector DSL、Web link 单测
 ├── FontCompareTest.kt                    # 多字体并排对比状态单测
 ├── LibraryStateTest.kt                   # 收藏与浏览历史状态单测
 ├── KnowledgeCatalogTest.kt               # 双语 Knowledge 目录与搜索过滤单测
-└── NotoCatalogTest.kt                    # Noto 书写系统目录与筛选匹配单测
+├── NotoCatalogTest.kt                    # Noto 书写系统目录与筛选匹配单测
+├── DeepLinkParserTest.kt                 # fonts.google.com 深度链接、快捷方式与路径穿越拦截单测
+├── GoogleFontsApiParsingTest.kt          # XSSI 剥离、TTF URL 提取与目录 JSON 解析单测
+├── CatalogFilterAndBagTest.kt            # 字体筛选计数、字重匹配与购物袋组合导出单测
+└── SecurityAndStabilityTest.kt           # 文件名清洗与非英语 Locale 可变轴格式单测
 ```
 
 ## 4. 关键技术细节（后续 Agent 必读）
@@ -136,7 +141,11 @@ android run --apks="app\build\outputs\apk\debug\app-debug.apk" --activity="dev.i
 
 - **P0 / P1 / P2 已全部完成并真机验收通过**：包含 MVP、双栏宽屏、Material Icons 5 变体、完整 Filters、多字体并排对比、收藏与浏览历史、Knowledge & FAQ、原生启动遮罩、Navigation 3 预测性返回、M3E 下拉刷新与全部 UX 细节修复。
 - **P3.1 Noto 全球多语言专题页已完成（`eb01674`）**：`NotoScreen` / `NotoCatalog` / `NotoRoute` 已以 Fonts 页二级入口接入，并附 `NotoCatalogTest`。
-- **Release 发版前加固已完成**：`release` 构建已开启 `isMinifyEnabled = true` 与 `isShrinkResources = true`；全部 24 个 `@Serializable` 模型与路由键已核对受 `proguard-rules.pro` 保护；`FileExporter` 已补齐 `MediaStore.Downloads` 写入失败清理及 `FileProvider` 分享 `ClipData` / 主线程启动。
+- **Release 发版加固、原生体验与测试加固已全部通过（30 个单元测试全绿，0 警告）**：
+  - `fonts.google.com` 深度链接接管 + 4 项桌面长按快捷方式（Icons / Fonts / Favorites / Bag）。
+  - 性能：`FontPreviewText` 同步内存缓存首帧命中、`TypefaceCache` 预览磁盘 I/O 移出主线程、32 分片固定锁池、120 MB LRU 磁盘缓存上限与分享临时文件裁剪。
+  - 安全性：`usesCleartextTraffic="false"`、30 MB 下载体积上限、导出文件名/子目录清洗与 `canonicalPath` 路径穿越校验。
+  - 稳定性：`Locale.US` 可变轴格式化、DataStore 损坏自动恢复、`MetadataCache` 互斥锁、Repository 协程 `CancellationException` 放行。
 
 ## 7. 待完成（v1.0.0 正式发版）
 

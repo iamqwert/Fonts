@@ -34,6 +34,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -73,6 +74,8 @@ import kotlinx.coroutines.launch
 fun MainNavigation(
     app: FontsApp,
     isDarkTheme: Boolean,
+    pendingLaunchTarget: AppLaunchTarget? = null,
+    onConsumeLaunchTarget: () -> Unit = {},
     onToggleTheme: () -> Unit,
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
@@ -92,6 +95,44 @@ fun MainNavigation(
     val libraryViewModel: LibraryViewModel = viewModel(
         factory = LibraryViewModel.Factory(app.libraryRepository, app.typefaceCache),
     )
+
+    LaunchedEffect(pendingLaunchTarget) {
+        val target = pendingLaunchTarget ?: return@LaunchedEffect
+        while (backStack.size > 1) {
+            backStack.removeLastOrNull()
+        }
+        when (target) {
+            is AppLaunchTarget.OpenIcons -> {
+                selectedTab = MainTab.ICONS
+                target.query?.let(iconsViewModel::setQuery)
+                target.iconName?.let { iconName ->
+                    iconsViewModel.selectIconByName(iconName, iconsViewModel.uiState.value.filter.style)
+                }
+            }
+            is AppLaunchTarget.OpenFonts -> {
+                selectedTab = MainTab.FONTS
+                target.query?.let(fontsViewModel::setQuery)
+            }
+            is AppLaunchTarget.OpenFontDetail -> {
+                selectedTab = MainTab.FONTS
+                backStack.add(FontDetailRoute(target.family))
+            }
+            AppLaunchTarget.OpenKnowledge -> {
+                selectedTab = MainTab.KNOWLEDGE
+            }
+            AppLaunchTarget.OpenNoto -> {
+                selectedTab = MainTab.FONTS
+                backStack.add(NotoRoute)
+            }
+            AppLaunchTarget.OpenLibrary -> {
+                backStack.add(LibraryRoute)
+            }
+            AppLaunchTarget.OpenBag -> {
+                backStack.add(BagRoute)
+            }
+        }
+        onConsumeLaunchTarget()
+    }
 
     val showMessage: (String) -> Unit = { msg ->
         scope.launch {

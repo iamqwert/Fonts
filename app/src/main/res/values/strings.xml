@@ -176,4 +176,13 @@
     <string name="noto_style_all">All</string>
     <string name="noto_style_other">Other</string>
     <string name="noto_all_scripts">All scripts</string>
+
+    <string name="shortcut_icons_short">Icons</string>
+    <string name="shortcut_icons_long">Browse Material Symbols</string>
+    <string name="shortcut_fonts_short">Fonts</string>
+    <string name="shortcut_fonts_long">Browse Google Fonts</string>
+    <string name="shortcut_library_short">Favorites</string>
+    <string name="shortcut_library_long">Favorites &amp; history</string>
+    <string name="shortcut_bag_short">Bag</string>
+    <string name="shortcut_bag_long">Open selection bag</string>
 </resources>

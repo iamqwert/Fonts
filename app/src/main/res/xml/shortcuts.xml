@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut
+        android:shortcutId="shortcut_icons"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_icons"
+        android:shortcutShortLabel="@string/shortcut_icons_short"
+        android:shortcutLongLabel="@string/shortcut_icons_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="dev.iamqwert.fonts"
+            android:targetClass="dev.iamqwert.fonts.MainActivity">
+            <extra
+                android:name="dev.iamqwert.fonts.extra.SHORTCUT_TARGET"
+                android:value="icons" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_fonts"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_fonts"
+        android:shortcutShortLabel="@string/shortcut_fonts_short"
+        android:shortcutLongLabel="@string/shortcut_fonts_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="dev.iamqwert.fonts"
+            android:targetClass="dev.iamqwert.fonts.MainActivity">
+            <extra
+                android:name="dev.iamqwert.fonts.extra.SHORTCUT_TARGET"
+                android:value="fonts" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_library"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_library"
+        android:shortcutShortLabel="@string/shortcut_library_short"
+        android:shortcutLongLabel="@string/shortcut_library_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="dev.iamqwert.fonts"
+            android:targetClass="dev.iamqwert.fonts.MainActivity">
+            <extra
+                android:name="dev.iamqwert.fonts.extra.SHORTCUT_TARGET"
+                android:value="library" />
+        </intent>
+    </shortcut>
+
+    <shortcut
+        android:shortcutId="shortcut_bag"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_bag"
+        android:shortcutShortLabel="@string/shortcut_bag_short"
+        android:shortcutLongLabel="@string/shortcut_bag_long">
+        <intent
+            android:action="android.intent.action.MAIN"
+            android:targetPackage="dev.iamqwert.fonts"
+            android:targetClass="dev.iamqwert.fonts.MainActivity">
+            <extra
+                android:name="dev.iamqwert.fonts.extra.SHORTCUT_TARGET"
+                android:value="bag" />
+        </intent>
+    </shortcut>
+</shortcuts>

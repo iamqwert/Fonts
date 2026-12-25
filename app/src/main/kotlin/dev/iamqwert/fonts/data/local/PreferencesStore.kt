@@ -2,8 +2,10 @@ package dev.iamqwert.fonts.data.local
 
 import android.content.Context
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import dev.iamqwert.fonts.data.model.LibraryState
@@ -14,7 +16,10 @@ import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
-private val Context.fontsDataStore: DataStore<Preferences> by preferencesDataStore(name = "fonts_prefs")
+private val Context.fontsDataStore: DataStore<Preferences> by preferencesDataStore(
+    name = "fonts_prefs",
+    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+)
 
 class PreferencesStore(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true }

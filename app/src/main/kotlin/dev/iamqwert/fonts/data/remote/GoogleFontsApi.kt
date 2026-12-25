@@ -33,6 +33,18 @@ class GoogleFontsApi(
 
     suspend fun fetchFontsCatalog(): FontsCatalogPayload = withContext(Dispatchers.IO) {
         val raw = getString(FONTS_METADATA_URL)
+        parseFontsCatalogJson(raw, fetchedAtMillis = System.currentTimeMillis())
+    }
+
+    suspend fun fetchIconsCatalog(): IconsCatalogPayload = withContext(Dispatchers.IO) {
+        val raw = getString(ICONS_METADATA_URL)
+        parseIconsCatalogJson(raw, fetchedAtMillis = System.currentTimeMillis())
+    }
+
+    internal fun parseFontsCatalogJson(
+        raw: String,
+        fetchedAtMillis: Long = System.currentTimeMillis(),
+    ): FontsCatalogPayload {
         val clean = stripXssiPrefix(raw)
         val root = json.parseToJsonElement(clean).jsonObject
 
@@ -99,15 +111,17 @@ class GoogleFontsApi(
             )
         }.orEmpty()
 
-        FontsCatalogPayload(
+        return FontsCatalogPayload(
             axisRegistry = axisRegistry,
             families = families,
-            fetchedAtMillis = System.currentTimeMillis(),
+            fetchedAtMillis = fetchedAtMillis,
         )
     }
 
-    suspend fun fetchIconsCatalog(): IconsCatalogPayload = withContext(Dispatchers.IO) {
-        val raw = getString(ICONS_METADATA_URL)
+    internal fun parseIconsCatalogJson(
+        raw: String,
+        fetchedAtMillis: Long = System.currentTimeMillis(),
+    ): IconsCatalogPayload {
         val clean = stripXssiPrefix(raw)
         val root = json.parseToJsonElement(clean).jsonObject
         val iconsArray = root["icons"]?.jsonArray ?: JsonArray(emptyList())
@@ -155,10 +169,10 @@ class GoogleFontsApi(
             )
         }.sortedByDescending { it.popularity }
 
-        IconsCatalogPayload(
+        return IconsCatalogPayload(
             icons = items,
             categories = categorySet.sorted(),
-            fetchedAtMillis = System.currentTimeMillis(),
+            fetchedAtMillis = fetchedAtMillis,
         )
     }
 
@@ -265,8 +279,21 @@ class GoogleFontsApi(
             client.newCall(request).execute().use { response ->
                 if (!response.isSuccessful) return@withContext false
                 val body = response.body
+                val declaredLength = body.contentLength()
+                if (declaredLength > MAX_DOWNLOAD_BYTES) return@withContext false
                 tmp.outputStream().use { out ->
-                    body.byteStream().copyTo(out)
+                    val input = body.byteStream()
+                    val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                    var totalBytes = 0L
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        totalBytes += read
+                        if (totalBytes > MAX_DOWNLOAD_BYTES) {
+                            throw IllegalStateException("Download exceeded $MAX_DOWNLOAD_BYTES bytes")
+                        }
+                        out.write(buffer, 0, read)
+                    }
                 }
             }
             if (tmp.length() > 100L) {
@@ -293,7 +320,7 @@ class GoogleFontsApi(
         }
     }
 
-    private fun stripXssiPrefix(raw: String): String {
+    internal fun stripXssiPrefix(raw: String): String {
         val trimmed = raw.trimStart()
         return if (trimmed.startsWith(")]}'")) {
             trimmed.substringAfter('\n')
@@ -307,6 +334,7 @@ class GoogleFontsApi(
         const val ICONS_METADATA_URL = "https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true"
         private const val CSS2_BASE_URL = "https://fonts.googleapis.com/css2?family="
         private const val TTF_USER_AGENT = "curl/7.68.0"
+        private const val MAX_DOWNLOAD_BYTES = 30L * 1024L * 1024L
         // Matches both static .ttf URLs and dynamic &text= subset URLs without a .ttf suffix
         private val TRUETYPE_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+)\)\s*format\('truetype'\)""")
         private val ANY_GSTATIC_URL_REGEX = Regex("""url\((https://fonts\.gstatic\.com/[^)]+)\)""")

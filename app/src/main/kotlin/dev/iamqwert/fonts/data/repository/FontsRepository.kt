@@ -5,6 +5,7 @@ import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.data.local.BaselineCatalog
 import dev.iamqwert.fonts.data.model.FontsCatalogPayload
 import dev.iamqwert.fonts.data.remote.GoogleFontsApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -53,6 +54,8 @@ class FontsRepository(
                 _isUsingBaseline.value = false
                 metadataCache.saveFonts(remote)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _lastError.value = e.message ?: "Network error"
         } finally {

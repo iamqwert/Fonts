@@ -7,6 +7,7 @@ import dev.iamqwert.fonts.data.model.IconsCatalogPayload
 import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.data.remote.GoogleFontsApi
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -55,6 +56,8 @@ class IconsRepository(
                 _isUsingBaseline.value = false
                 metadataCache.saveIcons(remote)
             }
+        } catch (e: CancellationException) {
+            throw e
         } catch (e: Exception) {
             _lastError.value = e.message ?: "Network error"
         } finally {

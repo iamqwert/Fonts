@@ -11,6 +11,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withLock
@@ -18,6 +19,7 @@ import kotlinx.coroutines.sync.withPermit
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.security.MessageDigest
+import java.util.Locale
 import java.util.concurrent.ConcurrentHashMap
 
 sealed interface SymbolFontStatus {
@@ -38,7 +40,8 @@ class TypefaceCache(
     private val memorySymbols = LruCache<String, Typeface>(96)
     private val fontDownloadSemaphore = Semaphore(4)
     private val symbolMutexes = ConcurrentHashMap<SymbolStyle, Mutex>()
-    private val fontMutexes = ConcurrentHashMap<String, Mutex>()
+    private val fontMutexStripes = Array(FONT_MUTEX_STRIPES) { Mutex() }
+    private val diskTrimMutex = Mutex()
 
     private val _symbolStatus = MutableStateFlow<Map<SymbolStyle, SymbolFontStatus>>(
         SymbolStyle.entries.associateWith { style ->
@@ -56,6 +59,16 @@ class TypefaceCache(
     fun getCachedSymbolTypeface(style: SymbolStyle, axes: SymbolAxes): Typeface? {
         val key = symbolCacheKey(style, axes)
         return memorySymbols.get(key)
+    }
+
+    fun getCachedPreviewTypeface(
+        family: String,
+        weight: Int = 400,
+        previewText: String? = null,
+    ): Typeface? {
+        val normalizedSubset = normalizePreviewSubset(previewText)
+        val cacheKey = previewCacheKey(family, weight, normalizedSubset)
+        return memoryFonts.get(cacheKey)
     }
 
     suspend fun ensureSymbolFontReady(style: SymbolStyle): File? = withContext(Dispatchers.IO) {
@@ -116,41 +129,36 @@ class TypefaceCache(
         weight: Int = 400,
         previewText: String? = null,
     ): Typeface? {
-        val normalizedSubset = previewText
-            ?.takeIf { text -> text.isNotBlank() && text.any { it.code >= 128 } }
-            ?.asSequence()
-            ?.filterNot { it.isWhitespace() }
-            ?.distinct()
-            ?.sorted()
-            ?.take(64)
-            ?.joinToString("")
-            ?.takeIf { it.isNotEmpty() }
-
+        val normalizedSubset = normalizePreviewSubset(previewText)
         val sampleKey = if (normalizedSubset == null) "menu" else sha1(normalizedSubset)
-        val cacheKey = "prev:${family.lowercase()}:$weight:$sampleKey"
+        val cacheKey = previewCacheKey(family, weight, normalizedSubset)
         memoryFonts.get(cacheKey)?.let { return it }
 
-        val file = File(fontsDir, "prev_${sanitize(family)}_${weight}_$sampleKey.ttf")
-        if (file.exists() && file.length() > 500L) {
-            return buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
-        }
-
-        val mutex = fontMutexes.getOrPut(cacheKey) { Mutex() }
-        val loaded = mutex.withLock {
-            memoryFonts.get(cacheKey)?.let { return@withLock it }
+        val loaded = withContext(Dispatchers.IO) {
+            val file = File(fontsDir, "prev_${sanitize(family)}_${weight}_$sampleKey.ttf")
             if (file.exists() && file.length() > 500L) {
-                return@withLock buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+                file.setLastModified(System.currentTimeMillis())
+                return@withContext buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
             }
-            fontDownloadSemaphore.withPermit {
-                val url = api.resolveFontTtfUrl(
-                    family = family,
-                    weight = weight,
-                    italic = false,
-                    previewText = normalizedSubset,
-                ) ?: return@withPermit null
-                val ok = api.downloadToFile(url, file)
-                if (!ok) return@withPermit null
-                buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+
+            fontMutexFor(cacheKey).withLock {
+                memoryFonts.get(cacheKey)?.let { return@withLock it }
+                if (file.exists() && file.length() > 500L) {
+                    file.setLastModified(System.currentTimeMillis())
+                    return@withLock buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+                }
+                fontDownloadSemaphore.withPermit {
+                    val url = api.resolveFontTtfUrl(
+                        family = family,
+                        weight = weight,
+                        italic = false,
+                        previewText = normalizedSubset,
+                    ) ?: return@withPermit null
+                    val ok = api.downloadToFile(url, file)
+                    if (!ok) return@withPermit null
+                    trimFontDiskCacheIfNeeded()
+                    buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+                }
             }
         }
         return loaded ?: if (normalizedSubset != null) {
@@ -171,35 +179,49 @@ class TypefaceCache(
     ): File? = withContext(Dispatchers.IO) {
         if (preferVariable && family.isVariable) {
             val varFile = File(fontsDir, "var_${sanitize(family.family)}.ttf")
-            if (varFile.exists() && varFile.length() > 10_000L) return@withContext varFile
-            val mutex = fontMutexes.getOrPut("var:${family.family}") { Mutex() }
-            val loaded = mutex.withLock {
-                if (varFile.exists() && varFile.length() > 10_000L) return@withLock varFile
-                if (api.downloadVariableFontTtf(family, varFile)) varFile else null
+            if (varFile.exists() && varFile.length() > 10_000L) {
+                varFile.setLastModified(System.currentTimeMillis())
+                return@withContext varFile
+            }
+            val loaded = fontMutexFor("var:${family.family}").withLock {
+                if (varFile.exists() && varFile.length() > 10_000L) {
+                    varFile.setLastModified(System.currentTimeMillis())
+                    return@withLock varFile
+                }
+                if (api.downloadVariableFontTtf(family, varFile)) {
+                    trimFontDiskCacheIfNeeded()
+                    varFile
+                } else {
+                    null
+                }
             }
             if (loaded != null) return@withContext loaded
         }
 
         val staticFile = File(fontsDir, "full_${sanitize(family.family)}_$weight.ttf")
-        if (staticFile.exists() && staticFile.length() > 1_000L) return@withContext staticFile
+        if (staticFile.exists() && staticFile.length() > 1_000L) {
+            staticFile.setLastModified(System.currentTimeMillis())
+            return@withContext staticFile
+        }
 
-        val mutex = fontMutexes.getOrPut("full:${family.family}:$weight") { Mutex() }
-        mutex.withLock {
-            if (staticFile.exists() && staticFile.length() > 1_000L) return@withLock staticFile
+        fontMutexFor("full:${family.family}:$weight").withLock {
+            if (staticFile.exists() && staticFile.length() > 1_000L) {
+                staticFile.setLastModified(System.currentTimeMillis())
+                return@withLock staticFile
+            }
             val url = api.resolveFontTtfUrl(family.family, weight = weight, italic = false)
                 ?: return@withLock null
-            if (api.downloadToFile(url, staticFile)) staticFile else null
+            if (api.downloadToFile(url, staticFile)) {
+                trimFontDiskCacheIfNeeded()
+                staticFile
+            } else {
+                null
+            }
         }
     }
 
     fun buildVariationTypeface(file: File, axes: Map<String, Float>): Typeface? {
-        val settings = if (axes.isNotEmpty()) {
-            axes.entries.joinToString(", ") { (tag, value) ->
-                val v = if (value == value.toInt().toFloat()) value.toInt().toString()
-                else "%.1f".format(value)
-                "'$tag' $v"
-            }
-        } else null
+        val settings = formatVariationSettings(axes)
 
         val key = "vf:${file.name}:${settings.orEmpty()}"
         memoryFonts.get(key)?.let { return it }
@@ -212,25 +234,79 @@ class TypefaceCache(
         }.getOrNull()?.also { memoryFonts.put(key, it) }
     }
 
+    private suspend fun trimFontDiskCacheIfNeeded() {
+        if (!diskTrimMutex.tryLock()) return
+        try {
+            val files = fontsDir.listFiles()?.filter { it.isFile && !it.name.endsWith(".part") } ?: return
+            var totalBytes = files.sumOf { it.length() }
+            if (totalBytes <= MAX_FONT_CACHE_BYTES) return
+            val ordered = files.sortedBy { it.lastModified() }
+            for (file in ordered) {
+                if (totalBytes <= TARGET_FONT_CACHE_BYTES) break
+                val size = file.length()
+                if (file.delete()) {
+                    totalBytes -= size
+                }
+            }
+        } finally {
+            diskTrimMutex.unlock()
+        }
+    }
+
+    private fun fontMutexFor(key: String): Mutex {
+        val idx = (key.hashCode() and Int.MAX_VALUE) % fontMutexStripes.size
+        return fontMutexStripes[idx]
+    }
+
+    private fun normalizePreviewSubset(previewText: String?): String? = previewText
+        ?.takeIf { text -> text.isNotBlank() && text.any { it.code >= 128 } }
+        ?.asSequence()
+        ?.filterNot { it.isWhitespace() }
+        ?.distinct()
+        ?.sorted()
+        ?.take(64)
+        ?.joinToString("")
+        ?.takeIf { it.isNotEmpty() }
+
+    private fun previewCacheKey(family: String, weight: Int, normalizedSubset: String?): String {
+        val sampleKey = if (normalizedSubset == null) "menu" else sha1(normalizedSubset)
+        return "prev:${family.lowercase(Locale.US)}:$weight:$sampleKey"
+    }
+
     private fun buildTypefaceFromFile(file: File): Typeface? = runCatching {
         Typeface.createFromFile(file)
     }.getOrNull()
 
     private fun updateSymbolStatus(style: SymbolStyle, status: SymbolFontStatus) {
-        _symbolStatus.value = _symbolStatus.value.toMutableMap().apply {
-            this[style] = status
-        }
+        _symbolStatus.update { current -> current + (style to status) }
     }
 
     private fun sanitize(name: String): String =
-        name.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
+        name.lowercase(Locale.US).replace(Regex("[^a-z0-9]+"), "_").trim('_').ifEmpty { "font" }
 
     private fun sha1(text: String): String {
         val bytes = MessageDigest.getInstance("SHA-1").digest(text.toByteArray())
-        return bytes.take(6).joinToString("") { "%02x".format(it) }
+        return bytes.take(6).joinToString("") { "%02x".format(Locale.US, it) }
     }
 
-    private companion object {
+    internal companion object {
         const val MIN_ICON_FONT_BYTES = 50_000L
+        const val FONT_MUTEX_STRIPES = 32
+        const val MAX_FONT_CACHE_BYTES = 120L * 1024L * 1024L
+        const val TARGET_FONT_CACHE_BYTES = 90L * 1024L * 1024L
+
+        internal fun formatVariationSettings(axes: Map<String, Float>): String? {
+            if (axes.isEmpty()) return null
+            return axes.entries
+                .sortedBy { it.key }
+                .joinToString(", ") { (tag, value) ->
+                    val v = if (value == value.toInt().toFloat()) {
+                        value.toInt().toString()
+                    } else {
+                        String.format(Locale.US, "%.1f", value)
+                    }
+                    "'$tag' $v"
+                }
+        }
     }
 }
