@@ -5,6 +5,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.iamqwert.fonts.data.cache.TypefaceCache
+import dev.iamqwert.fonts.data.local.NotoCatalog
 import dev.iamqwert.fonts.data.local.PreferencesStore
 import dev.iamqwert.fonts.data.model.AxisRegistryEntry
 import dev.iamqwert.fonts.data.model.BagFontItem
@@ -52,6 +53,7 @@ data class FontsUiState(
     val library: LibraryState = LibraryState(),
     val compare: FontCompareState = FontCompareState(),
     val compareItems: List<FontFamilyItem> = emptyList(),
+    val notoFamilies: List<FontFamilyItem> = emptyList(),
 )
 
 class FontsViewModel(
@@ -151,6 +153,9 @@ class FontsViewModel(
 
         val familyByName = catalog.families.associateBy { it.family }
         val resolvedCompare = compare.familyNames.mapNotNull { familyByName[it] }
+        val notoFamilies = catalog.families
+            .filter(NotoCatalog::isNotoFamily)
+            .sortedBy { it.defaultSort }
 
         FontsUiState(
             filter = f,
@@ -168,6 +173,7 @@ class FontsViewModel(
             library = library,
             compare = compare,
             compareItems = resolvedCompare,
+            notoFamilies = notoFamilies,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontsUiState())
 

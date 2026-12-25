@@ -164,4 +164,16 @@
     <string name="knowledge_read_time">%1$d min read</string>
     <string name="knowledge_key_takeaways">Key takeaways</string>
     <string name="knowledge_open_official">Open Google Fonts Knowledge</string>
+
+    <string name="noto_title">Noto</string>
+    <string name="noto_count_subtitle">%1$d / %2$d Noto families</string>
+    <string name="noto_hero_title">No more tofu</string>
+    <string name="noto_hero_desc">Google Noto is a collection of harmonious open-source typefaces designed to cover over 1,000 languages and 150 writing systems.</string>
+    <string name="noto_stat_families">Families</string>
+    <string name="noto_stat_variable">Variable</string>
+    <string name="noto_stat_scripts">Subsets</string>
+    <string name="noto_search_hint">Search Noto fonts or scripts</string>
+    <string name="noto_style_all">All</string>
+    <string name="noto_style_other">Other</string>
+    <string name="noto_all_scripts">All scripts</string>
 </resources>

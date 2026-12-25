@@ -164,4 +164,16 @@
     <string name="knowledge_read_time">约 %1$d 分钟阅读</string>
     <string name="knowledge_key_takeaways">核心要点</string>
     <string name="knowledge_open_official">访问 Google Fonts Knowledge 官网</string>
+
+    <string name="noto_title">Noto 多语言字体</string>
+    <string name="noto_count_subtitle">%1$d / %2$d 款 Noto 字体</string>
+    <string name="noto_hero_title">消除缺字「豆腐块」</string>
+    <string name="noto_hero_desc">Google Noto 致力于以统一和谐的视觉风格覆盖全球 1,000 多种语言与 150 余种书写系统，全部开源免费。</string>
+    <string name="noto_stat_families">字体族</string>
+    <string name="noto_stat_variable">可变字体</string>
+    <string name="noto_stat_scripts">文字子集</string>
+    <string name="noto_search_hint">搜索 Noto 字体或书写系统</string>
+    <string name="noto_style_all">全部</string>
+    <string name="noto_style_other">其他</string>
+    <string name="noto_all_scripts">全部语系</string>
 </resources>

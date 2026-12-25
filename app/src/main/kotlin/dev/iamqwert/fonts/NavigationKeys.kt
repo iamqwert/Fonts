@@ -17,3 +17,6 @@ data object FontCompareRoute : NavKey
 
 @Serializable
 data object LibraryRoute : NavKey
+
+@Serializable
+data object NotoRoute : NavKey

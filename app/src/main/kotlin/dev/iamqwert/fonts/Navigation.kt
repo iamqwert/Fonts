@@ -61,6 +61,7 @@ import dev.iamqwert.fonts.ui.fonts.FontCompareScreen
 import dev.iamqwert.fonts.ui.fonts.FontDetailScreen
 import dev.iamqwert.fonts.ui.fonts.FontsScreen
 import dev.iamqwert.fonts.ui.fonts.FontsViewModel
+import dev.iamqwert.fonts.ui.fonts.NotoScreen
 import dev.iamqwert.fonts.ui.icons.IconsScreen
 import dev.iamqwert.fonts.ui.icons.IconsViewModel
 import dev.iamqwert.fonts.ui.knowledge.KnowledgeScreen
@@ -163,6 +164,7 @@ fun MainNavigation(
                                                 onOpenLibrary = { backStack.add(LibraryRoute) },
                                                 onOpenFontDetail = { family -> selectedWideFontFamily = family },
                                                 onOpenCompare = { backStack.add(FontCompareRoute) },
+                                                onOpenNoto = { backStack.add(NotoRoute) },
                                                 onShowMessage = showMessage,
                                                 isWideScreen = true,
                                                 modifier = Modifier.weight(1f).fillMaxHeight(),
@@ -190,6 +192,7 @@ fun MainNavigation(
                                             onOpenLibrary = { backStack.add(LibraryRoute) },
                                             onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
                                             onOpenCompare = { backStack.add(FontCompareRoute) },
+                                            onOpenNoto = { backStack.add(NotoRoute) },
                                             onShowMessage = showMessage,
                                             isWideScreen = false,
                                         )
@@ -306,6 +309,14 @@ fun MainNavigation(
                         onBack = { backStack.removeLastOrNull() },
                         onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
                         onShowMessage = showMessage,
+                    )
+                }
+
+                entry<NotoRoute> {
+                    NotoScreen(
+                        viewModel = fontsViewModel,
+                        onBack = { backStack.removeLastOrNull() },
+                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
                     )
                 }
             },

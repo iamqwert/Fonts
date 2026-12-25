@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts.ui.fonts
 
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -36,6 +37,7 @@ import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
@@ -105,6 +107,7 @@ fun FontsScreen(
     onOpenLibrary: () -> Unit,
     onOpenFontDetail: (String) -> Unit,
     onOpenCompare: () -> Unit,
+    onOpenNoto: () -> Unit,
     onShowMessage: (String) -> Unit,
     isWideScreen: Boolean,
     modifier: Modifier = Modifier,
@@ -206,17 +209,20 @@ fun FontsScreen(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        modifier = Modifier
+                            .weight(1f)
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         OutlinedButton(
                             onClick = { viewModel.setFiltersSheetVisible(true) },
                             shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         ) {
                             Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.filter))
+                            Text(stringResource(R.string.filter), maxLines = 1)
                             if (activeFilterCount > 0) {
                                 Spacer(Modifier.size(6.dp))
                                 Badge { Text(activeFilterCount.toString()) }
@@ -225,17 +231,27 @@ fun FontsScreen(
                         OutlinedButton(
                             onClick = onOpenCompare,
                             shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         ) {
                             Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.compare_fonts))
+                            Text(stringResource(R.string.compare_fonts), maxLines = 1)
                             if (state.compare.familyNames.isNotEmpty()) {
                                 Spacer(Modifier.size(6.dp))
                                 Badge { Text(state.compare.familyNames.size.toString()) }
                             }
                         }
+                        OutlinedButton(
+                            onClick = onOpenNoto,
+                            shape = CircleShape,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Spacer(Modifier.size(6.dp))
+                            Text("Noto", maxLines = 1)
+                        }
                     }
+                    Spacer(Modifier.size(8.dp))
 
                     val (viewIcon, viewDesc, nextMode) = when (state.filter.viewMode) {
                         FontViewMode.PREVIEW -> Triple(Icons.Rounded.Image, R.string.view_preview, FontViewMode.GRID)
