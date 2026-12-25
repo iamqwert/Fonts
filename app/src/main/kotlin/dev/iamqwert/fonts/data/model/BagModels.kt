@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts.data.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -9,6 +10,7 @@ enum class ThemeMode {
     DARK,
 }
 
+@Immutable
 @Serializable
 data class BagFontItem(
     val family: String,
@@ -21,6 +23,7 @@ data class BagFontItem(
     val id: String get() = "font:${family.lowercase()}"
 }
 
+@Immutable
 @Serializable
 data class BagIconItem(
     val name: String,
@@ -34,6 +37,7 @@ data class BagIconItem(
     val codepointHex: String get() = codepoint.toString(16).uppercase().padStart(4, '0')
 }
 
+@Immutable
 @Serializable
 data class SelectionBagState(
     val fonts: List<BagFontItem> = emptyList(),

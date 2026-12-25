@@ -2,6 +2,7 @@ package dev.iamqwert.fonts.ui.icons
 
 import android.content.Context
 import android.graphics.Color
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -30,6 +31,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class IconsUiState(
     val filter: IconFilterState = IconFilterState(),
     val icons: List<SymbolIconItem> = emptyList(),

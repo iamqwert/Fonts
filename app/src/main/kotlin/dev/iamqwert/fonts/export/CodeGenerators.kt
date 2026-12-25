@@ -43,20 +43,20 @@ object CodeGenerators {
         val valName = family.family.replace(Regex("[^A-Za-z0-9]"), "").replaceFirstChar { it.uppercase() }
         val resName = family.family.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
         val wght = selectedAxes["wght"]?.toInt() ?: 400
-        val variation = if (selectedAxes.isNotEmpty()) {
-            val args = selectedAxes.entries.joinToString(", ") { (k, v) ->
-                "FontVariation.Setting(\"$k\", ${formatNum(v)}f)"
+        return buildString {
+            appendLine("val ${valName}FontFamily = FontFamily(")
+            appendLine("    Font(")
+            appendLine("        resId = R.font.$resName,")
+            appendLine("        weight = FontWeight($wght),")
+            if (selectedAxes.isNotEmpty()) {
+                val args = selectedAxes.entries.sortedBy { it.key }.joinToString(", ") { (k, v) ->
+                    "FontVariation.Setting(\"$k\", ${formatNum(v)}f)"
+                }
+                appendLine("        variationSettings = FontVariation.Settings($args),")
             }
-            "\n        variationSettings = FontVariation.Settings($args),"
-        } else ""
-        return """
-            val ${valName}FontFamily = FontFamily(
-                Font(
-                    resId = R.font.$resName,
-                    weight = FontWeight($wght),$variation
-                )
-            )
-        """.trimIndent()
+            appendLine("    )")
+            append(")")
+        }
     }
 
     fun iconHtmlSnippet(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes): String {
@@ -90,34 +90,34 @@ object CodeGenerators {
         val vh = viewBox?.getOrNull(3) ?: 960f
         val paths = extractSvgPaths(svg)
         val pathNodes = paths.joinToString("\n") { p ->
-            val alphaAttr = p.fillAlpha?.let { "\n    android:fillAlpha=\"${formatNum(it)}\"" }.orEmpty()
-            """
-                <path
-                    android:fillColor="@android:color/white"$alphaAttr
-                    android:pathData="${p.d}" />
-            """.trimIndent()
+            buildString {
+                appendLine("<path")
+                appendLine("    android:fillColor=\"@android:color/white\"")
+                p.fillAlpha?.let { appendLine("    android:fillAlpha=\"${formatNum(it)}\"") }
+                append("    android:pathData=\"${p.d}\" />")
+            }
         }
         val body = if (minX != 0f || minY != 0f) {
-            """
-                <group
-                    android:translateX="${formatNum(-minX)}"
-                    android:translateY="${formatNum(-minY)}">
-                ${pathNodes.prependIndent("    ")}
-                </group>
-            """.trimIndent().prependIndent("    ")
+            buildString {
+                appendLine("<group")
+                appendLine("    android:translateX=\"${formatNum(-minX)}\"")
+                appendLine("    android:translateY=\"${formatNum(-minY)}\">")
+                appendLine(pathNodes.prependIndent("    "))
+                append("</group>")
+            }.prependIndent("    ")
         } else {
             pathNodes.prependIndent("    ")
         }
-        return """
-            <vector xmlns:android="http://schemas.android.com/apk/res/android"
-                android:width="${sizeDp}dp"
-                android:height="${sizeDp}dp"
-                android:viewportWidth="${formatNum(vw)}"
-                android:viewportHeight="${formatNum(vh)}"
-                android:tint="?attr/colorControlNormal">
-            $body
-            </vector>
-        """.trimIndent()
+        return buildString {
+            appendLine("<vector xmlns:android=\"http://schemas.android.com/apk/res/android\"")
+            appendLine("    android:width=\"${sizeDp}dp\"")
+            appendLine("    android:height=\"${sizeDp}dp\"")
+            appendLine("    android:viewportWidth=\"${formatNum(vw)}\"")
+            appendLine("    android:viewportHeight=\"${formatNum(vh)}\"")
+            appendLine("    android:tint=\"?attr/colorControlNormal\">")
+            if (body.isNotBlank()) appendLine(body)
+            append("</vector>")
+        }
     }
 
     fun svgToComposeImageVector(svg: String, iconName: String, sizeDp: Int = 24): String {
@@ -135,34 +135,34 @@ object CodeGenerators {
         val pathCalls = paths.joinToString("\n") { p ->
             val cmds = parseSvgPathToComposeCalls(p.d)
             val alphaArg = p.fillAlpha?.let { ", fillAlpha = ${formatNum(it)}f" }.orEmpty()
-            """
-                path(fill = SolidColor(Color.Black)$alphaArg) {
-                ${cmds.prependIndent("    ")}
-                }
-            """.trimIndent()
+            buildString {
+                appendLine("path(fill = SolidColor(Color.Black)$alphaArg) {")
+                if (cmds.isNotBlank()) appendLine(cmds.prependIndent("    "))
+                append("}")
+            }
         }
         val body = if (minX != 0f || minY != 0f) {
-            """
-                group(translationX = ${formatNum(-minX)}f, translationY = ${formatNum(-minY)}f) {
-                ${pathCalls.prependIndent("    ")}
-                }
-            """.trimIndent().prependIndent("        ")
+            buildString {
+                appendLine("group(translationX = ${formatNum(-minX)}f, translationY = ${formatNum(-minY)}f) {")
+                if (pathCalls.isNotBlank()) appendLine(pathCalls.prependIndent("    "))
+                append("}")
+            }.prependIndent("        ")
         } else {
             pathCalls.prependIndent("        ")
         }
-        return """
-            val $pascal: ImageVector by lazy {
-                ImageVector.Builder(
-                    name = "$pascal",
-                    defaultWidth = $sizeDp.dp,
-                    defaultHeight = $sizeDp.dp,
-                    viewportWidth = ${formatNum(vw)}f,
-                    viewportHeight = ${formatNum(vh)}f,
-                ).apply {
-            $body
-                }.build()
-            }
-        """.trimIndent()
+        return buildString {
+            appendLine("val $pascal: ImageVector by lazy {")
+            appendLine("    ImageVector.Builder(")
+            appendLine("        name = \"$pascal\",")
+            appendLine("        defaultWidth = $sizeDp.dp,")
+            appendLine("        defaultHeight = $sizeDp.dp,")
+            appendLine("        viewportWidth = ${formatNum(vw)}f,")
+            appendLine("        viewportHeight = ${formatNum(vh)}f,")
+            appendLine("    ).apply {")
+            if (body.isNotBlank()) appendLine(body)
+            appendLine("    }.build()")
+            append("}")
+        }
     }
 
     fun bagWebLink(bag: SelectionBagState): String {

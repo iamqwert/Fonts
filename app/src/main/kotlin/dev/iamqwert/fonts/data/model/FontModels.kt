@@ -1,7 +1,9 @@
 package dev.iamqwert.fonts.data.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class FontAxis(
     val tag: String,
@@ -10,6 +12,7 @@ data class FontAxis(
     val defaultValue: Float,
 )
 
+@Immutable
 @Serializable
 data class AxisRegistryEntry(
     val tag: String,
@@ -20,6 +23,7 @@ data class AxisRegistryEntry(
     val description: String = "",
 )
 
+@Immutable
 @Serializable
 data class FontFamilyItem(
     val family: String,
@@ -60,6 +64,7 @@ enum class CompareLayoutMode {
     STACKED,
 }
 
+@Immutable
 @Serializable
 data class FontsCatalogPayload(
     val axisRegistry: List<AxisRegistryEntry> = emptyList(),
@@ -80,6 +85,7 @@ enum class FontViewMode {
     PREVIEW,
 }
 
+@Immutable
 data class FontFilterState(
     val query: String = "",
     val selectedCategories: Set<String> = emptySet(),

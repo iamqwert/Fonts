@@ -1,0 +1,27 @@
+# Startup & core navigation classes
+HSPLdev/iamqwert/fonts/FontsApp;->**(**)**
+HSPLdev/iamqwert/fonts/MainActivity;->**(**)**
+HSPLdev/iamqwert/fonts/NavigationKt;->**(**)**
+HSPLdev/iamqwert/fonts/DeepLinkParser;->**(**)**
+
+# Hot UI screens and high-frequency list/glyph components
+HSPLdev/iamqwert/fonts/ui/theme/**;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/FloatingNavBarKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/TopSearchHeaderKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/SymbolGlyphKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/FontPreviewTextKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/CodeSnippetCardKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/icons/IconsScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/icons/IconsViewModel;->**(**)**
+HSPLdev/iamqwert/fonts/ui/icons/IconDetailSheetKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/FontsScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/FontsViewModel;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/FontDetailScreenKt;->**(**)**
+
+# Data layer, caching, and metadata parsing
+HSPLdev/iamqwert/fonts/data/cache/TypefaceCache;->**(**)**
+HSPLdev/iamqwert/fonts/data/cache/MetadataCache;->**(**)**
+HSPLdev/iamqwert/fonts/data/local/PreferencesStore;->**(**)**
+HSPLdev/iamqwert/fonts/data/remote/GoogleFontsApi;->**(**)**
+HSPLdev/iamqwert/fonts/data/repository/IconsRepository;->**(**)**
+HSPLdev/iamqwert/fonts/data/repository/FontsRepository;->**(**)**

@@ -62,4 +62,20 @@ class CodeGeneratorsTest {
         assertTrue(xml.contains("""android:pathData="M3 3h18v18H3z""""))
         assertEquals(SymbolStyle.ICONS_OUTLINED, SymbolStyle.OUTLINED.mappedTo(dev.iamqwert.fonts.data.model.IconSet.MATERIAL_ICONS))
     }
+
+    @Test
+    fun generatedCodeSnippetsHaveCleanZeroLeadingIndent() {
+        val fam = FontFamilyItem(
+            family = "Roboto",
+            category = "Sans Serif",
+            axes = listOf(FontAxis("wght", 100f, 900f, 400f), FontAxis("wdth", 75f, 100f, 100f)),
+        )
+        val compose = CodeGenerators.fontComposeSnippet(fam, mapOf("wght" to 400f, "wdth" to 100f))
+        assertTrue(compose.startsWith("val RobotoFontFamily = FontFamily("))
+        assertTrue(compose.contains("\n        variationSettings = FontVariation.Settings("))
+
+        val svg = """<svg viewBox="0 -960 960 960"><path d="M100,200 L300,400 Z"/></svg>"""
+        assertTrue(CodeGenerators.svgToVectorDrawableXml(svg).startsWith("<vector xmlns:android="))
+        assertTrue(CodeGenerators.svgToComposeImageVector(svg, "settings").startsWith("val Settings: ImageVector by lazy {"))
+    }
 }

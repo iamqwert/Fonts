@@ -95,6 +95,7 @@ import dev.iamqwert.fonts.data.model.FontViewMode
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
+import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -525,6 +526,7 @@ private fun FontPreviewCard(
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.sharedFontTitle(family.family),
                     )
                     if (family.designers.isNotEmpty()) {
                         Text(

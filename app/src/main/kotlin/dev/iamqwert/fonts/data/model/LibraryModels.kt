@@ -1,7 +1,9 @@
 package dev.iamqwert.fonts.data.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
+@Immutable
 @Serializable
 data class FavoriteFontEntry(
     val family: String,
@@ -10,6 +12,7 @@ data class FavoriteFontEntry(
     val savedAtMillis: Long = System.currentTimeMillis(),
 )
 
+@Immutable
 @Serializable
 data class FavoriteIconEntry(
     val name: String,
@@ -27,6 +30,7 @@ enum class HistoryItemType {
     ICON,
 }
 
+@Immutable
 @Serializable
 data class BrowsingHistoryEntry(
     val type: HistoryItemType,
@@ -41,6 +45,7 @@ data class BrowsingHistoryEntry(
     val glyph: String get() = if (codepoint > 0) String(Character.toChars(codepoint)) else ""
 }
 
+@Immutable
 @Serializable
 data class LibraryState(
     val favoriteFonts: List<FavoriteFontEntry> = emptyList(),

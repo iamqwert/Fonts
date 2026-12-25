@@ -74,6 +74,7 @@ import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
+import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import kotlinx.coroutines.launch
 import java.io.File
 import kotlin.math.roundToInt
@@ -212,7 +213,12 @@ fun FontDetailScreen(
                 )
             } else {
                 LargeTopAppBar(
-                    title = { Text(family.label) },
+                    title = {
+                        Text(
+                            text = family.label,
+                            modifier = Modifier.sharedFontTitle(family.family),
+                        )
+                    },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
                             Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = stringResource(R.string.back))

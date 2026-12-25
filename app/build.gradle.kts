@@ -30,6 +30,7 @@ android {
     targetSdk = 37
     versionCode = 1
     versionName = "1.0.0"
+    testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
     ndk {
       abiFilters += "arm64-v8a"
@@ -76,6 +77,11 @@ android {
       excludes += "/META-INF/{AL2.0,LGPL2.1}"
     }
   }
+
+  lint {
+    checkReleaseBuilds = true
+    abortOnError = true
+  }
 }
 
 kotlin {
@@ -97,6 +103,7 @@ dependencies {
   implementation(libs.androidx.lifecycle.runtime.compose)
   implementation(libs.androidx.lifecycle.viewmodel.compose)
   implementation(libs.androidx.datastore.preferences)
+  implementation(libs.androidx.profileinstaller)
 
   // Networking & Serialization
   implementation(libs.okhttp)

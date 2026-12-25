@@ -1,6 +1,7 @@
 package dev.iamqwert.fonts.ui.fonts
 
 import android.content.Context
+import androidx.compose.runtime.Immutable
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -31,12 +32,14 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
+@Immutable
 data class FontCompareState(
     val familyNames: List<String> = emptyList(),
     val weight: Int = 400,
     val layoutMode: CompareLayoutMode = CompareLayoutMode.SIDE_BY_SIDE,
 )
 
+@Immutable
 data class FontsUiState(
     val filter: FontFilterState = FontFilterState(),
     val families: List<FontFamilyItem> = emptyList(),

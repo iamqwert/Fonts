@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts.data.model
 
+import androidx.compose.runtime.Immutable
 import kotlinx.serialization.Serializable
 
 @Serializable
@@ -136,6 +137,7 @@ enum class SymbolStyle(
     }
 }
 
+@Immutable
 @Serializable
 data class SymbolAxes(
     val fill: Float = 0f,
@@ -197,6 +199,7 @@ data class SymbolAxes(
     }
 }
 
+@Immutable
 @Serializable
 data class SymbolIconItem(
     val name: String,
@@ -216,6 +219,7 @@ data class SymbolIconItem(
         }
 }
 
+@Immutable
 @Serializable
 data class IconsCatalogPayload(
     val icons: List<SymbolIconItem> = emptyList(),
@@ -234,6 +238,7 @@ enum class IconViewMode {
     LIST,
 }
 
+@Immutable
 data class IconFilterState(
     val query: String = "",
     val iconSet: IconSet = IconSet.MATERIAL_SYMBOLS,

@@ -1,6 +1,7 @@
 package dev.iamqwert.fonts.ui.icons
 
 import android.content.Context
+import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -40,6 +41,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -242,76 +244,104 @@ fun IconDetailContent(
         svg?.let { CodeGenerators.svgToComposeImageVector(it, icon.name) }
     }
 
+    val scrollState = rememberScrollState()
+    val isCompactPreview = scrollState.value > 24
+    val previewHeight by animateDpAsState(
+        targetValue = if (isCompactPreview) 88.dp else 148.dp,
+        label = "iconPreviewHeight",
+    )
+    val glyphSize by animateDpAsState(
+        targetValue = if (isCompactPreview) 56.dp else 96.dp,
+        label = "iconGlyphSize",
+    )
+
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .verticalScroll(rememberScrollState())
-            .then(if (showCloseButton) Modifier.statusBarsPadding().padding(top = 12.dp) else Modifier)
-            .padding(horizontal = 20.dp)
-            .navigationBarsPadding()
-            .padding(bottom = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+            .then(if (showCloseButton) Modifier.statusBarsPadding().padding(top = 12.dp) else Modifier),
     ) {
-        // Header
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+        // Pinned header + live variable preview so scrubbing lower sliders stays visible
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
-                Text(
-                    "${style.cssFamily} · U+${icon.codepointHex}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                IconButton(onClick = onToggleFavorite) {
-                    Icon(
-                        imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite),
-                        tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(icon.displayTitle, style = MaterialTheme.typography.headlineSmall)
+                    Text(
+                        "${style.cssFamily} · U+${icon.codepointHex}",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
-                IconButton(onClick = { invertPreview = !invertPreview }) {
-                    Icon(
-                        imageVector = Icons.Rounded.Contrast,
-                        contentDescription = stringResource(R.string.preview_bg_toggle),
-                    )
-                }
-                if (showCloseButton) {
-                    IconButton(onClick = onClose) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    IconButton(onClick = onToggleFavorite) {
                         Icon(
-                            imageVector = Icons.Rounded.Close,
-                            contentDescription = stringResource(R.string.close),
+                            imageVector = if (isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
+                            contentDescription = stringResource(if (isFavorite) R.string.remove_favorite else R.string.add_favorite),
+                            tint = if (isFavorite) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                         )
+                    }
+                    IconButton(onClick = { invertPreview = !invertPreview }) {
+                        Icon(
+                            imageVector = Icons.Rounded.Contrast,
+                            contentDescription = stringResource(R.string.preview_bg_toggle),
+                        )
+                    }
+                    if (showCloseButton) {
+                        IconButton(onClick = onClose) {
+                            Icon(
+                                imageVector = Icons.Rounded.Close,
+                                contentDescription = stringResource(R.string.close),
+                            )
+                        }
                     }
                 }
             }
-        }
 
-        // Large live variable preview card
-        Surface(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(176.dp),
-            shape = RoundedCornerShape(28.dp),
-            color = previewBg,
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                SymbolGlyph(
-                    glyph = icon.glyph,
-                    style = style,
-                    axes = axes,
-                    typefaceCache = typefaceCache,
-                    size = 112.dp,
-                    tint = previewFg,
-                    fallbackLabel = icon.name,
-                )
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(previewHeight),
+                shape = RoundedCornerShape(if (isCompactPreview) 22.dp else 28.dp),
+                color = previewBg,
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    SymbolGlyph(
+                        glyph = icon.glyph,
+                        style = style,
+                        axes = axes,
+                        typefaceCache = typefaceCache,
+                        size = glyphSize,
+                        tint = previewFg,
+                        fallbackLabel = icon.name,
+                    )
+                }
             }
         }
 
+        if (scrollState.value > 0) {
+            HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f))
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f, fill = false)
+                .verticalScroll(scrollState)
+                .padding(horizontal = 20.dp)
+                .padding(top = 12.dp)
+                .navigationBarsPadding()
+                .padding(bottom = 24.dp),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
         // Primary action buttons
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -553,6 +583,7 @@ fun IconDetailContent(
                     },
                 )
             }
+        }
         }
     }
 }

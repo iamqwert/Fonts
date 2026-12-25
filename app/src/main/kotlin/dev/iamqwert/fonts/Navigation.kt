@@ -1,6 +1,8 @@
 package dev.iamqwert.fonts
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ExperimentalSharedTransitionApi
+import androidx.compose.animation.SharedTransitionLayout
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -34,6 +36,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -51,11 +54,14 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
 import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
 import dev.iamqwert.fonts.ui.bag.BagScreen
 import dev.iamqwert.fonts.ui.bag.BagViewModel
 import dev.iamqwert.fonts.ui.components.FloatingNavBar
+import dev.iamqwert.fonts.ui.components.LocalNavTransitionScope
+import dev.iamqwert.fonts.ui.components.LocalSharedTransitionScope
 import dev.iamqwert.fonts.ui.components.MainTab
 import dev.iamqwert.fonts.ui.components.StatusBarProtection
 import dev.iamqwert.fonts.ui.fonts.FontCompareScreen
@@ -70,6 +76,7 @@ import dev.iamqwert.fonts.ui.library.LibraryScreen
 import dev.iamqwert.fonts.ui.library.LibraryViewModel
 import kotlinx.coroutines.launch
 
+@OptIn(ExperimentalSharedTransitionApi::class)
 @Composable
 fun MainNavigation(
     app: FontsApp,
@@ -144,8 +151,10 @@ fun MainNavigation(
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        NavDisplay(
-            backStack = backStack,
+        SharedTransitionLayout {
+            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+                NavDisplay(
+                    backStack = backStack,
             onBack = { backStack.removeLastOrNull() },
             transitionSpec = {
                 (slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()) togetherWith
@@ -174,6 +183,7 @@ fun MainNavigation(
             },
             entryProvider = entryProvider {
                 entry<HomeRoute> {
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
                     var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }
                     BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
                         val isWideScreen = maxWidth >= 600.dp
@@ -310,16 +320,19 @@ fun MainNavigation(
                             }
                         }
                     }
+                    }
                 }
 
                 entry<FontDetailRoute> { route ->
-                    FontDetailScreen(
-                        familyName = route.family,
-                        viewModel = fontsViewModel,
-                        onBack = { backStack.removeLastOrNull() },
-                        onShowMessage = showMessage,
-                        onOpenCompare = { backStack.add(FontCompareRoute) },
-                    )
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
+                        FontDetailScreen(
+                            familyName = route.family,
+                            viewModel = fontsViewModel,
+                            onBack = { backStack.removeLastOrNull() },
+                            onShowMessage = showMessage,
+                            onOpenCompare = { backStack.add(FontCompareRoute) },
+                        )
+                    }
                 }
 
                 entry<FontCompareRoute> {
@@ -361,7 +374,9 @@ fun MainNavigation(
                     )
                 }
             },
-        )
+                )
+            }
+        }
 
         // Subtle translucent gradient scrim so status bar icons remain crisp when scrolling beneath
         StatusBarProtection(modifier = Modifier.align(Alignment.TopCenter))
