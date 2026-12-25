@@ -49,7 +49,7 @@ object FileExporter {
             values.clear()
             values.put(MediaStore.Downloads.IS_PENDING, 0)
             resolver.update(uri, values, null, null)
-            "Downloads/$subDir/$fileName"
+            "/${Environment.DIRECTORY_DOWNLOADS}/$subDir/$fileName"
         }
     }
 

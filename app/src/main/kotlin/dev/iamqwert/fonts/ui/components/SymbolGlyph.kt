@@ -1,7 +1,6 @@
 package dev.iamqwert.fonts.ui.components
 
 import android.graphics.Paint
-import android.graphics.Typeface
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -45,15 +44,17 @@ fun SymbolGlyph(
     fallbackLabel: String = "",
 ) {
     val cacheKey = if (style.isVariable) axes.toQuantizedKey() else "static"
-    var typeface by remember(style, cacheKey) {
-        mutableStateOf<Typeface?>(typefaceCache.getCachedSymbolTypeface(style, axes))
-    }
+    val cachedTypeface = typefaceCache.getCachedSymbolTypeface(style, axes)
+    var lastLoadedTypeface by remember { mutableStateOf(cachedTypeface) }
 
     LaunchedEffect(style, cacheKey) {
-        if (typeface == null) {
-            typeface = typefaceCache.getSymbolTypeface(style, axes)
+        val resolved = cachedTypeface ?: typefaceCache.getSymbolTypeface(style, axes)
+        if (resolved != null) {
+            lastLoadedTypeface = resolved
         }
     }
+
+    val currentTypeface = cachedTypeface ?: lastLoadedTypeface
 
     val density = LocalDensity.current
     val glyphPx = with(density) { size.toPx() }
@@ -65,7 +66,6 @@ fun SymbolGlyph(
         }
     }
 
-    val currentTypeface = typeface
     if (currentTypeface != null) {
         Canvas(modifier = modifier.size(size)) {
             paint.typeface = currentTypeface

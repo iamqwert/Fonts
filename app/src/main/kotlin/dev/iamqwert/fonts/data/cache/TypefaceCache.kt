@@ -35,7 +35,7 @@ class TypefaceCache(
     private val symbolsDir = File(context.cacheDir, "symbols").apply { mkdirs() }
 
     private val memoryFonts = LruCache<String, Typeface>(120)
-    private val memorySymbols = LruCache<String, Typeface>(48)
+    private val memorySymbols = LruCache<String, Typeface>(96)
     private val fontDownloadSemaphore = Semaphore(4)
     private val symbolMutexes = ConcurrentHashMap<SymbolStyle, Mutex>()
     private val fontMutexes = ConcurrentHashMap<String, Mutex>()
