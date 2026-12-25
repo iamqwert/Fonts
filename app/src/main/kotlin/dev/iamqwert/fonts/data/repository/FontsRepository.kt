@@ -12,26 +12,35 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
+interface FontsCatalogSource {
+    val catalog: StateFlow<FontsCatalogPayload>
+    val isRefreshing: StateFlow<Boolean>
+    val isUsingBaseline: StateFlow<Boolean>
+
+    suspend fun loadInitial()
+    suspend fun refresh(force: Boolean = true)
+}
+
 class FontsRepository(
     private val api: GoogleFontsApi,
     private val metadataCache: MetadataCache,
     val typefaceCache: TypefaceCache,
-) {
+) : FontsCatalogSource {
     private val mutex = Mutex()
 
     private val _catalog = MutableStateFlow(BaselineCatalog.defaultFontsPayload)
-    val catalog: StateFlow<FontsCatalogPayload> = _catalog.asStateFlow()
+    override val catalog: StateFlow<FontsCatalogPayload> = _catalog.asStateFlow()
 
     private val _isRefreshing = MutableStateFlow(false)
-    val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
+    override val isRefreshing: StateFlow<Boolean> = _isRefreshing.asStateFlow()
 
     private val _isUsingBaseline = MutableStateFlow(true)
-    val isUsingBaseline: StateFlow<Boolean> = _isUsingBaseline.asStateFlow()
+    override val isUsingBaseline: StateFlow<Boolean> = _isUsingBaseline.asStateFlow()
 
     private val _lastError = MutableStateFlow<String?>(null)
     val lastError: StateFlow<String?> = _lastError.asStateFlow()
 
-    suspend fun loadInitial() {
+    override suspend fun loadInitial() {
         val cached = metadataCache.loadFonts()
         if (cached != null && cached.families.isNotEmpty()) {
             _catalog.value = cached
@@ -43,7 +52,7 @@ class FontsRepository(
         }
     }
 
-    suspend fun refresh(force: Boolean = true) = mutex.withLock {
+    override suspend fun refresh(force: Boolean) = mutex.withLock {
         if (_isRefreshing.value && !force) return@withLock
         _isRefreshing.value = true
         _lastError.value = null

@@ -48,6 +48,7 @@ import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.SymbolGlyph
+import dev.iamqwert.fonts.ui.components.sharedFontTitle
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -170,7 +171,11 @@ fun BagScreen(
                                     useMenuSubset = true,
                                 )
                                 Column(modifier = Modifier.weight(1f)) {
-                                    Text(font.family, style = MaterialTheme.typography.titleSmall)
+                                    Text(
+                                        text = font.family,
+                                        style = MaterialTheme.typography.titleSmall,
+                                        modifier = Modifier.sharedFontTitle(font.family),
+                                    )
                                     Text(
                                         "${font.category} · wght ${font.selectedWeight}",
                                         style = MaterialTheme.typography.bodySmall,

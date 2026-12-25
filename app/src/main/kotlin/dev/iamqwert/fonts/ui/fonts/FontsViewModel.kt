@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.data.local.NotoCatalog
+import dev.iamqwert.fonts.data.local.PreferencesDataSource
 import dev.iamqwert.fonts.data.local.PreferencesStore
 import dev.iamqwert.fonts.data.model.AxisRegistryEntry
 import dev.iamqwert.fonts.data.model.BagFontItem
@@ -18,6 +19,7 @@ import dev.iamqwert.fonts.data.model.FontViewMode
 import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.repository.BagRepository
+import dev.iamqwert.fonts.data.repository.FontsCatalogSource
 import dev.iamqwert.fonts.data.repository.FontsRepository
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.FileExporter
@@ -59,13 +61,27 @@ data class FontsUiState(
     val notoFamilies: List<FontFamilyItem> = emptyList(),
 )
 
-class FontsViewModel(
-    private val fontsRepository: FontsRepository,
+class FontsViewModel internal constructor(
+    private val fontsRepository: FontsCatalogSource,
     private val bagRepository: BagRepository,
     private val libraryRepository: LibraryRepository,
-    private val preferencesStore: PreferencesStore,
+    private val preferencesStore: PreferencesDataSource,
+    private val typefaceCacheProvider: (() -> TypefaceCache)? = null,
 ) : ViewModel() {
-    val typefaceCache: TypefaceCache get() = fontsRepository.typefaceCache
+    constructor(
+        fontsRepository: FontsRepository,
+        bagRepository: BagRepository,
+        libraryRepository: LibraryRepository,
+        preferencesStore: PreferencesStore,
+    ) : this(
+        fontsRepository = fontsRepository,
+        bagRepository = bagRepository,
+        libraryRepository = libraryRepository,
+        preferencesStore = preferencesStore,
+        typefaceCacheProvider = { fontsRepository.typefaceCache },
+    )
+
+    val typefaceCache: TypefaceCache get() = checkNotNull(typefaceCacheProvider).invoke()
 
     private val filter = MutableStateFlow(FontFilterState())
     private val showFiltersSheet = MutableStateFlow(false)

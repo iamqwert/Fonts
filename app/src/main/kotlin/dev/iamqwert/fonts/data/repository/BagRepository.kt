@@ -1,6 +1,6 @@
 package dev.iamqwert.fonts.data.repository
 
-import dev.iamqwert.fonts.data.local.PreferencesStore
+import dev.iamqwert.fonts.data.local.PreferencesDataSource
 import dev.iamqwert.fonts.data.model.BagFontItem
 import dev.iamqwert.fonts.data.model.BagIconItem
 import dev.iamqwert.fonts.data.model.SelectionBagState
@@ -9,7 +9,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class BagRepository(
-    private val preferencesStore: PreferencesStore,
+    private val preferencesStore: PreferencesDataSource,
 ) {
     val bagState: Flow<SelectionBagState> = preferencesStore.bagState
 

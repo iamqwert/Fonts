@@ -185,4 +185,44 @@
     <string name="shortcut_library_long">Favorites &amp; history</string>
     <string name="shortcut_bag_short">Bag</string>
     <string name="shortcut_bag_long">Open selection bag</string>
+
+    <string name="line_height">Line height</string>
+    <string name="letter_spacing">Letter spacing</string>
+    <string name="ui_scene_preview">UI scene preview</string>
+    <string name="scene_article">Article</string>
+    <string name="scene_card">Card</string>
+    <string name="scene_pairing">Pairing</string>
+    <string name="scene_article_headline">Designing expressive typography for modern screens</string>
+    <string name="scene_article_meta">Typography · 4 min read</string>
+    <string name="scene_article_body">Great typefaces balance legibility with personality, adapting effortlessly across display titles, compact captions, and long-form reading.</string>
+    <string name="scene_card_badge">FEATURED</string>
+    <string name="scene_card_title">Material 3 Expressive</string>
+    <string name="scene_card_body">Preview how headlines, body copy, and interactive actions feel together inside a real surface card.</string>
+    <string name="scene_card_action">Explore</string>
+    <string name="scene_pairing_heading">Heading: %1$s</string>
+    <string name="scene_pairing_body">Body: %1$s</string>
+    <string name="scene_pairing_compare">Compare this pair</string>
+
+    <string name="about_and_storage">Storage &amp; about</string>
+    <string name="about_version">Version %1$s</string>
+    <string name="about_tagline">Native Android client for Google Fonts and Material Symbols.</string>
+    <string name="storage_section_title">Local cache</string>
+    <string name="storage_fonts_cache">Font files</string>
+    <string name="storage_symbols_cache">Icon fonts</string>
+    <string name="storage_metadata_cache">Catalog metadata</string>
+    <string name="storage_total">Total</string>
+    <string name="clear_cache">Clear cache</string>
+    <string name="cache_cleared">Cache cleared</string>
+    <string name="about_licenses_title">Open-source data &amp; licenses</string>
+    <string name="about_licenses_body">Font families and metadata are served from Google Fonts (SIL OFL / Apache 2.0 / UFL). Material Symbols &amp; Icons are licensed under Apache 2.0.</string>
+    <string name="about_licenses_entry_subtitle">Dependencies, trademark notice &amp; full texts</string>
+    <string name="licenses_title">Open-source licenses</string>
+    <string name="licenses_count_subtitle">%1$d of %2$d notices</string>
+    <string name="licenses_trademark_title">Unofficial client &amp; trademark notice</string>
+    <string name="licenses_trademark_body">Fonts is an independent open-source client and is not affiliated with, endorsed by, or sponsored by Google LLC. Google Fonts, Material Symbols, Material Icons, Noto, and Android are trademarks of Google LLC.</string>
+    <string name="licenses_assets_title">Font &amp; icon asset licenses</string>
+    <string name="licenses_assets_body">Material Symbols and Material Icons are licensed under Apache License 2.0. Typefaces fetched from Google Fonts are licensed individually by their respective authors (typically SIL OFL 1.1, Apache 2.0, or UFL 1.0); verify each font\'s license before commercial redistribution.</string>
+    <string name="licenses_search_hint">Search libraries or licenses</string>
+    <string name="licenses_view_full_text">View license</string>
+    <string name="licenses_homepage">Website</string>
 </resources>

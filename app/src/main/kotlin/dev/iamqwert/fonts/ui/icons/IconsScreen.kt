@@ -105,6 +105,7 @@ fun IconsScreen(
     onShowMessage: (String) -> Unit,
     isWideScreen: Boolean,
     modifier: Modifier = Modifier,
+    onOpenAbout: () -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
@@ -136,6 +137,7 @@ fun IconsScreen(
                 onOpenBag = onOpenBag,
                 favoritesCount = state.library.totalFavorites,
                 onOpenLibrary = onOpenLibrary,
+                onOpenAbout = onOpenAbout,
                 modifier = Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 4.dp),

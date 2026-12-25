@@ -29,10 +29,15 @@ sealed interface SymbolFontStatus {
     data class Error(val message: String) : SymbolFontStatus
 }
 
+interface SymbolFontStatusSource {
+    val symbolStatus: StateFlow<Map<SymbolStyle, SymbolFontStatus>>
+    suspend fun ensureSymbolFontReady(style: SymbolStyle): File?
+}
+
 class TypefaceCache(
     context: Context,
     private val api: GoogleFontsApi,
-) {
+) : SymbolFontStatusSource {
     private val fontsDir = File(context.cacheDir, "fonts")
     private val symbolsDir = File(context.cacheDir, "symbols")
 
@@ -46,7 +51,7 @@ class TypefaceCache(
     private val _symbolStatus = MutableStateFlow<Map<SymbolStyle, SymbolFontStatus>>(
         SymbolStyle.entries.associateWith { SymbolFontStatus.Idle },
     )
-    val symbolStatus: StateFlow<Map<SymbolStyle, SymbolFontStatus>> = _symbolStatus.asStateFlow()
+    override val symbolStatus: StateFlow<Map<SymbolStyle, SymbolFontStatus>> = _symbolStatus.asStateFlow()
 
     fun symbolFile(style: SymbolStyle): File = File(symbolsDir, style.cacheFileName)
 
@@ -65,7 +70,7 @@ class TypefaceCache(
         return memoryFonts.get(cacheKey)
     }
 
-    suspend fun ensureSymbolFontReady(style: SymbolStyle): File? = withContext(Dispatchers.IO) {
+    override suspend fun ensureSymbolFontReady(style: SymbolStyle): File? = withContext(Dispatchers.IO) {
         symbolsDir.mkdirs()
         val file = symbolFile(style)
         if (file.exists() && file.length() > MIN_ICON_FONT_BYTES) {
@@ -247,6 +252,24 @@ class TypefaceCache(
             }
         } finally {
             diskTrimMutex.unlock()
+        }
+    }
+
+    suspend fun fontsCacheBytes(): Long = withContext(Dispatchers.IO) {
+        directorySizeBytes(fontsDir)
+    }
+
+    suspend fun symbolsCacheBytes(): Long = withContext(Dispatchers.IO) {
+        directorySizeBytes(symbolsDir)
+    }
+
+    suspend fun clearDiskCache() = withContext(Dispatchers.IO) {
+        diskTrimMutex.withLock {
+            memoryFonts.evictAll()
+            memorySymbols.evictAll()
+            clearDirectoryFiles(fontsDir)
+            clearDirectoryFiles(symbolsDir)
+            _symbolStatus.value = SymbolStyle.entries.associateWith { SymbolFontStatus.Idle }
         }
     }
 

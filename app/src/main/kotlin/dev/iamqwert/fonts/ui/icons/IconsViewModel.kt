@@ -7,6 +7,7 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import dev.iamqwert.fonts.data.cache.SymbolFontStatus
+import dev.iamqwert.fonts.data.cache.SymbolFontStatusSource
 import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.data.model.BagIconItem
 import dev.iamqwert.fonts.data.model.IconFilterState
@@ -19,6 +20,7 @@ import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolIconItem
 import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.data.repository.BagRepository
+import dev.iamqwert.fonts.data.repository.IconsCatalogSource
 import dev.iamqwert.fonts.data.repository.IconsRepository
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.CodeGenerators
@@ -49,12 +51,26 @@ data class IconsUiState(
     val library: LibraryState = LibraryState(),
 )
 
-class IconsViewModel(
-    private val iconsRepository: IconsRepository,
+class IconsViewModel internal constructor(
+    private val iconsRepository: IconsCatalogSource,
+    private val symbolFontStatusSource: SymbolFontStatusSource,
     private val bagRepository: BagRepository,
     private val libraryRepository: LibraryRepository,
+    private val typefaceCacheProvider: (() -> TypefaceCache)? = null,
 ) : ViewModel() {
-    val typefaceCache: TypefaceCache get() = iconsRepository.typefaceCache
+    constructor(
+        iconsRepository: IconsRepository,
+        bagRepository: BagRepository,
+        libraryRepository: LibraryRepository,
+    ) : this(
+        iconsRepository = iconsRepository,
+        symbolFontStatusSource = iconsRepository.typefaceCache,
+        bagRepository = bagRepository,
+        libraryRepository = libraryRepository,
+        typefaceCacheProvider = { iconsRepository.typefaceCache },
+    )
+
+    val typefaceCache: TypefaceCache get() = checkNotNull(typefaceCacheProvider).invoke()
 
     private val filter = MutableStateFlow(IconFilterState())
     private val selectedIcon = MutableStateFlow<SymbolIconItem?>(null)
@@ -67,7 +83,7 @@ class IconsViewModel(
         iconsRepository.catalog,
         iconsRepository.isRefreshing,
         iconsRepository.isUsingBaseline,
-        typefaceCache.symbolStatus,
+        symbolFontStatusSource.symbolStatus,
     ) { catalog, refreshing, baseline, statuses ->
         Quad(catalog, refreshing, baseline, statuses)
     }
@@ -199,7 +215,7 @@ class IconsViewModel(
 
     fun ensureSymbolFont(style: SymbolStyle = filter.value.style) {
         viewModelScope.launch {
-            typefaceCache.ensureSymbolFontReady(style)
+            symbolFontStatusSource.ensureSymbolFontReady(style)
         }
     }
 

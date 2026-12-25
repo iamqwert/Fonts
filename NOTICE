@@ -1,0 +1,35 @@
+Fonts (Native Android Client for Google Fonts & Material Symbols)
+Copyright 2026 Fonts Contributors
+
+This product is licensed under the Apache License, Version 2.0 (see LICENSE).
+
+DISCLAIMER & TRADEMARK NOTICE
+=============================
+This application is an independent, unofficial open-source client. It is NOT
+affiliated with, endorsed by, sponsored by, or officially connected with
+Google LLC.
+
+"Google", "Google Fonts", "Material Symbols", "Material Icons", "Noto", and
+"Android" are trademarks of Google LLC.
+
+THIRD-PARTY ASSETS & DATA LICENSES
+==================================
+- Material Symbols & Material Icons (google/material-design-icons):
+  Copyright Google LLC. Licensed under the Apache License, Version 2.0.
+  The launcher and header brand icon derives from the Material Symbols
+  `brand_family` vector glyph under Apache-2.0.
+- Google Fonts & Noto Typeface Catalog (google/fonts):
+  Font files fetched on demand from Google Fonts are licensed individually
+  by their respective designers and foundries (primarily SIL Open Font
+  License 1.1, Apache License 2.0, or Ubuntu Font License 1.0). Users are
+  responsible for verifying each font's license prior to commercial
+  redistribution.
+
+THIRD-PARTY SOFTWARE LIBRARIES
+==============================
+This application incorporates open-source software including Kotlin,
+Kotlinx Coroutines, Kotlinx Serialization, AndroidX / Jetpack Compose /
+Material 3 / Navigation 3 (The Android Open Source Project), and OkHttp
+(Square, Inc.), all licensed under the Apache License, Version 2.0.
+Complete dependency notices and full license texts are also accessible
+in-app via the Open-source licenses screen.

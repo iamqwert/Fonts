@@ -11,9 +11,7 @@ import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
@@ -27,14 +25,17 @@ import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Category
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationRail
-import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.material3.VerticalDivider
+import androidx.compose.material3.adaptive.currentWindowAdaptiveInfoV2
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteDefaults
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteScaffold
+import androidx.compose.material3.adaptive.navigationsuite.NavigationSuiteType
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -48,8 +49,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.isCtrlPressed
+import androidx.compose.ui.input.key.isMetaPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation3.runtime.entryProvider
@@ -57,13 +66,17 @@ import androidx.navigation3.runtime.rememberNavBackStack
 import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
+import androidx.window.core.layout.WindowSizeClass
+import dev.iamqwert.fonts.ui.about.LicensesScreen
 import dev.iamqwert.fonts.ui.bag.BagScreen
 import dev.iamqwert.fonts.ui.bag.BagViewModel
 import dev.iamqwert.fonts.ui.components.FloatingNavBar
 import dev.iamqwert.fonts.ui.components.LocalNavTransitionScope
+import dev.iamqwert.fonts.ui.components.LocalSearchFocusTrigger
 import dev.iamqwert.fonts.ui.components.LocalSharedTransitionScope
 import dev.iamqwert.fonts.ui.components.MainTab
 import dev.iamqwert.fonts.ui.components.StatusBarProtection
+import dev.iamqwert.fonts.ui.components.StorageAboutDialog
 import dev.iamqwert.fonts.ui.fonts.FontCompareScreen
 import dev.iamqwert.fonts.ui.fonts.FontDetailScreen
 import dev.iamqwert.fonts.ui.fonts.FontsScreen
@@ -74,9 +87,10 @@ import dev.iamqwert.fonts.ui.icons.IconsViewModel
 import dev.iamqwert.fonts.ui.knowledge.KnowledgeScreen
 import dev.iamqwert.fonts.ui.library.LibraryScreen
 import dev.iamqwert.fonts.ui.library.LibraryViewModel
+import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalSharedTransitionApi::class)
+@OptIn(ExperimentalSharedTransitionApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun MainNavigation(
     app: FontsApp,
@@ -87,8 +101,12 @@ fun MainNavigation(
 ) {
     val backStack = rememberNavBackStack(HomeRoute)
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.ICONS) }
+    var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }
+    var showAboutDialog by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
+    val searchFocusTrigger = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scope = rememberCoroutineScope()
+    val cacheClearedMsg = stringResource(R.string.cache_cleared)
 
     val iconsViewModel: IconsViewModel = viewModel(
         factory = IconsViewModel.Factory(app.iconsRepository, app.bagRepository, app.libraryRepository),
@@ -149,20 +167,77 @@ fun MainNavigation(
     }
 
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val spatialSpec = MaterialTheme.motionScheme.defaultSpatialSpec<IntOffset>()
+    val effectsSpec = MaterialTheme.motionScheme.defaultEffectsSpec<Float>()
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    val handleKeyEvent: (androidx.compose.ui.input.key.KeyEvent) -> Boolean = { event ->
+        if (event.type != KeyEventType.KeyDown) {
+            false
+        } else {
+            val isPrimaryMod = event.isCtrlPressed || event.isMetaPressed
+            when {
+                isPrimaryMod && event.key == Key.K -> {
+                    searchFocusTrigger.tryEmit(Unit)
+                    true
+                }
+                isPrimaryMod && backStack.size == 1 && event.key == Key.One -> {
+                    selectedTab = MainTab.ICONS
+                    true
+                }
+                isPrimaryMod && backStack.size == 1 && event.key == Key.Two -> {
+                    selectedTab = MainTab.FONTS
+                    true
+                }
+                isPrimaryMod && backStack.size == 1 && event.key == Key.Three -> {
+                    selectedTab = MainTab.KNOWLEDGE
+                    true
+                }
+                event.key == Key.Escape -> {
+                    when {
+                        showAboutDialog -> {
+                            showAboutDialog = false
+                            true
+                        }
+                        backStack.size > 1 -> {
+                            backStack.removeLastOrNull()
+                            true
+                        }
+                        selectedTab == MainTab.ICONS && iconsViewModel.uiState.value.selectedIcon != null -> {
+                            iconsViewModel.selectIcon(null)
+                            true
+                        }
+                        selectedTab == MainTab.FONTS && selectedWideFontFamily != null -> {
+                            selectedWideFontFamily = null
+                            true
+                        }
+                        else -> false
+                    }
+                }
+                else -> false
+            }
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .onPreviewKeyEvent(handleKeyEvent),
+    ) {
         SharedTransitionLayout {
-            CompositionLocalProvider(LocalSharedTransitionScope provides this) {
+            CompositionLocalProvider(
+                LocalSharedTransitionScope provides this,
+                LocalSearchFocusTrigger provides searchFocusTrigger,
+            ) {
                 NavDisplay(
                     backStack = backStack,
             onBack = { backStack.removeLastOrNull() },
             transitionSpec = {
-                (slideInHorizontally(initialOffsetX = { it / 4 }) + fadeIn()) togetherWith
-                    (slideOutHorizontally(targetOffsetX = { -it / 6 }) + fadeOut())
+                (slideInHorizontally(animationSpec = spatialSpec, initialOffsetX = { it / 4 }) + fadeIn(animationSpec = effectsSpec)) togetherWith
+                    (slideOutHorizontally(animationSpec = spatialSpec, targetOffsetX = { -it / 6 }) + fadeOut(animationSpec = effectsSpec))
             },
             popTransitionSpec = {
-                (slideInHorizontally(initialOffsetX = { -it / 6 }) + fadeIn()) togetherWith
-                    (slideOutHorizontally(targetOffsetX = { it / 4 }) + fadeOut())
+                (slideInHorizontally(animationSpec = spatialSpec, initialOffsetX = { -it / 6 }) + fadeIn(animationSpec = effectsSpec)) togetherWith
+                    (slideOutHorizontally(animationSpec = spatialSpec, targetOffsetX = { it / 4 }) + fadeOut(animationSpec = effectsSpec))
             },
             predictivePopTransitionSpec = { swipeEdge ->
                 val origin = when (swipeEdge) {
@@ -184,14 +259,21 @@ fun MainNavigation(
             entryProvider = entryProvider {
                 entry<HomeRoute> {
                     CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
-                    var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }
-                    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                        val isWideScreen = maxWidth >= 600.dp
+                        val windowSizeClass = currentWindowAdaptiveInfoV2().windowSizeClass
+                        val isWideScreen = windowSizeClass.isWidthAtLeastBreakpoint(
+                            WindowSizeClass.WIDTH_DP_MEDIUM_LOWER_BOUND,
+                        )
+                        val isExpandedScreen = windowSizeClass.isWidthAtLeastBreakpoint(
+                            WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,
+                        )
+                        val detailPaneWidth = if (isExpandedScreen) 480.dp else 400.dp
 
                         val mainContent: @Composable (Modifier) -> Unit = { contentMod ->
                             AnimatedContent(
                                 targetState = selectedTab,
-                                transitionSpec = { fadeIn() togetherWith fadeOut() },
+                                transitionSpec = {
+                                    fadeIn(animationSpec = effectsSpec) togetherWith fadeOut(animationSpec = effectsSpec)
+                                },
                                 label = "tabTransition",
                                 modifier = contentMod,
                             ) { tab ->
@@ -204,6 +286,7 @@ fun MainNavigation(
                                         onOpenLibrary = { backStack.add(LibraryRoute) },
                                         onShowMessage = showMessage,
                                         isWideScreen = isWideScreen,
+                                        onOpenAbout = { showAboutDialog = true },
                                     )
                                     MainTab.FONTS -> if (isWideScreen) {
                                         Row(modifier = Modifier.fillMaxSize()) {
@@ -219,6 +302,7 @@ fun MainNavigation(
                                                 onShowMessage = showMessage,
                                                 isWideScreen = true,
                                                 modifier = Modifier.weight(1f).fillMaxHeight(),
+                                                onOpenAbout = { showAboutDialog = true },
                                             )
                                             val activeFamily = selectedWideFontFamily
                                             if (activeFamily != null) {
@@ -230,7 +314,7 @@ fun MainNavigation(
                                                     onShowMessage = showMessage,
                                                     isEmbeddedPane = true,
                                                     onOpenCompare = { backStack.add(FontCompareRoute) },
-                                                    modifier = Modifier.width(420.dp).fillMaxHeight(),
+                                                    modifier = Modifier.width(detailPaneWidth).fillMaxHeight(),
                                                 )
                                             }
                                         }
@@ -246,6 +330,7 @@ fun MainNavigation(
                                             onOpenNoto = { backStack.add(NotoRoute) },
                                             onShowMessage = showMessage,
                                             isWideScreen = false,
+                                            onOpenAbout = { showAboutDialog = true },
                                         )
                                     }
                                     MainTab.KNOWLEDGE -> {
@@ -259,67 +344,69 @@ fun MainNavigation(
                                             onOpenBag = { backStack.add(BagRoute) },
                                             onOpenLibrary = { backStack.add(LibraryRoute) },
                                             isWideScreen = isWideScreen,
+                                            onOpenAbout = { showAboutDialog = true },
                                         )
                                     }
                                 }
                             }
                         }
 
-                        if (isWideScreen) {
-                            Row(modifier = Modifier.fillMaxSize()) {
-                                NavigationRail(
-                                    modifier = Modifier.fillMaxHeight(),
-                                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
-                                ) {
-                                    Spacer(Modifier.weight(1f))
-                                    NavigationRailItem(
-                                        selected = selectedTab == MainTab.ICONS,
-                                        onClick = { selectedTab = MainTab.ICONS },
-                                        icon = {
-                                            Icon(
-                                                if (selectedTab == MainTab.ICONS) Icons.Rounded.Category else Icons.Outlined.Category,
-                                                contentDescription = stringResource(R.string.tab_icons),
-                                            )
-                                        },
-                                        label = { Text(stringResource(R.string.tab_icons)) },
-                                    )
-                                    NavigationRailItem(
-                                        selected = selectedTab == MainTab.FONTS,
-                                        onClick = { selectedTab = MainTab.FONTS },
-                                        icon = {
-                                            Icon(
-                                                if (selectedTab == MainTab.FONTS) Icons.Rounded.TextFields else Icons.Outlined.TextFields,
-                                                contentDescription = stringResource(R.string.tab_fonts),
-                                            )
-                                        },
-                                        label = { Text(stringResource(R.string.tab_fonts)) },
-                                    )
-                                    NavigationRailItem(
-                                        selected = selectedTab == MainTab.KNOWLEDGE,
-                                        onClick = { selectedTab = MainTab.KNOWLEDGE },
-                                        icon = {
-                                            Icon(
-                                                if (selectedTab == MainTab.KNOWLEDGE) Icons.Rounded.AutoStories else Icons.Outlined.AutoStories,
-                                                contentDescription = stringResource(R.string.tab_knowledge),
-                                            )
-                                        },
-                                        label = { Text(stringResource(R.string.tab_knowledge)) },
-                                    )
-                                    Spacer(Modifier.weight(1f))
-                                }
-                                mainContent(Modifier.weight(1f).fillMaxHeight())
-                            }
-                        } else {
+                        NavigationSuiteScaffold(
+                            layoutType = if (isWideScreen) {
+                                NavigationSuiteType.NavigationRail
+                            } else {
+                                NavigationSuiteType.None
+                            },
+                            navigationSuiteColors = NavigationSuiteDefaults.colors(
+                                navigationRailContainerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                            ),
+                            navigationSuiteItems = {
+                                item(
+                                    selected = selectedTab == MainTab.ICONS,
+                                    onClick = { selectedTab = MainTab.ICONS },
+                                    icon = {
+                                        Icon(
+                                            if (selectedTab == MainTab.ICONS) Icons.Rounded.Category else Icons.Outlined.Category,
+                                            contentDescription = stringResource(R.string.tab_icons),
+                                        )
+                                    },
+                                    label = { Text(stringResource(R.string.tab_icons)) },
+                                )
+                                item(
+                                    selected = selectedTab == MainTab.FONTS,
+                                    onClick = { selectedTab = MainTab.FONTS },
+                                    icon = {
+                                        Icon(
+                                            if (selectedTab == MainTab.FONTS) Icons.Rounded.TextFields else Icons.Outlined.TextFields,
+                                            contentDescription = stringResource(R.string.tab_fonts),
+                                        )
+                                    },
+                                    label = { Text(stringResource(R.string.tab_fonts)) },
+                                )
+                                item(
+                                    selected = selectedTab == MainTab.KNOWLEDGE,
+                                    onClick = { selectedTab = MainTab.KNOWLEDGE },
+                                    icon = {
+                                        Icon(
+                                            if (selectedTab == MainTab.KNOWLEDGE) Icons.Rounded.AutoStories else Icons.Outlined.AutoStories,
+                                            contentDescription = stringResource(R.string.tab_knowledge),
+                                        )
+                                    },
+                                    label = { Text(stringResource(R.string.tab_knowledge)) },
+                                )
+                            },
+                        ) {
                             Box(modifier = Modifier.fillMaxSize()) {
                                 mainContent(Modifier.fillMaxSize())
-                                FloatingNavBar(
-                                    selectedTab = selectedTab,
-                                    onSelectTab = { selectedTab = it },
-                                    modifier = Modifier.align(Alignment.BottomCenter),
-                                )
+                                if (!isWideScreen) {
+                                    FloatingNavBar(
+                                        selectedTab = selectedTab,
+                                        onSelectTab = { selectedTab = it },
+                                        modifier = Modifier.align(Alignment.BottomCenter),
+                                    )
+                                }
                             }
                         }
-                    }
                     }
                 }
 
@@ -336,41 +423,56 @@ fun MainNavigation(
                 }
 
                 entry<FontCompareRoute> {
-                    FontCompareScreen(
-                        viewModel = fontsViewModel,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
-                        onShowMessage = showMessage,
-                    )
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
+                        FontCompareScreen(
+                            viewModel = fontsViewModel,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                            onShowMessage = showMessage,
+                        )
+                    }
                 }
 
                 entry<LibraryRoute> {
-                    LibraryScreen(
-                        viewModel = libraryViewModel,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
-                        onOpenIcon = { name, style ->
-                            selectedTab = MainTab.ICONS
-                            iconsViewModel.selectIconByName(name, style)
-                            backStack.removeLastOrNull()
-                        },
-                    )
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
+                        LibraryScreen(
+                            viewModel = libraryViewModel,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                            onOpenIcon = { name, style ->
+                                selectedTab = MainTab.ICONS
+                                iconsViewModel.selectIconByName(name, style)
+                                backStack.removeLastOrNull()
+                            },
+                        )
+                    }
                 }
 
                 entry<BagRoute> {
-                    BagScreen(
-                        viewModel = bagViewModel,
-                        onBack = { backStack.removeLastOrNull() },
-                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
-                        onShowMessage = showMessage,
-                    )
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
+                        BagScreen(
+                            viewModel = bagViewModel,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                            onShowMessage = showMessage,
+                        )
+                    }
                 }
 
                 entry<NotoRoute> {
-                    NotoScreen(
-                        viewModel = fontsViewModel,
+                    CompositionLocalProvider(LocalNavTransitionScope provides LocalNavAnimatedContentScope.current) {
+                        NotoScreen(
+                            viewModel = fontsViewModel,
+                            onBack = { backStack.removeLastOrNull() },
+                            onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                        )
+                    }
+                }
+
+                entry<LicensesRoute> {
+                    LicensesScreen(
                         onBack = { backStack.removeLastOrNull() },
-                        onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
+                        onShowMessage = showMessage,
                     )
                 }
             },
@@ -388,5 +490,18 @@ fun MainNavigation(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = navBottom + 86.dp, start = 16.dp, end = 16.dp),
         )
+
+        if (showAboutDialog) {
+            StorageAboutDialog(
+                typefaceCache = app.typefaceCache,
+                metadataCache = app.metadataCache,
+                onDismiss = { showAboutDialog = false },
+                onCacheCleared = { showMessage(cacheClearedMsg) },
+                onOpenLicenses = {
+                    showAboutDialog = false
+                    backStack.add(LicensesRoute)
+                },
+            )
+        }
     }
 }

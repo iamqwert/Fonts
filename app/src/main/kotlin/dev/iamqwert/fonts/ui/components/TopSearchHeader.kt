@@ -50,6 +50,8 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalDensity
@@ -72,14 +74,27 @@ fun TopSearchHeader(
     modifier: Modifier = Modifier,
     favoritesCount: Int = 0,
     onOpenLibrary: (() -> Unit)? = null,
+    onOpenAbout: (() -> Unit)? = null,
 ) {
     val focusManager = LocalFocusManager.current
+    val searchFocusRequester = remember { FocusRequester() }
+    val searchFocusTrigger = LocalSearchFocusTrigger.current
     val textFieldState = rememberTextFieldState(initialText = query)
     val latestQuery by rememberUpdatedState(query)
     val latestOnQueryChange by rememberUpdatedState(onQueryChange)
     var isSearchFocused by remember { mutableStateOf(false) }
 
     ClearFocusOnImeDismissEffect(isFocused = isSearchFocused)
+
+    LaunchedEffect(searchFocusTrigger) {
+        searchFocusTrigger?.collect {
+            try {
+                searchFocusRequester.requestFocus()
+            } catch (_: IllegalStateException) {
+                // Ignore if search field is not currently attached
+            }
+        }
+    }
 
     LaunchedEffect(query) {
         if (textFieldState.text.toString() != query) {
@@ -101,8 +116,20 @@ fun TopSearchHeader(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        // Brand emblem inspired by Google Fonts geometry
-        FontsBrandMark(modifier = Modifier.size(28.dp))
+        // Brand emblem inspired by Google Fonts geometry (tap for Storage & About)
+        if (onOpenAbout != null) {
+            IconButton(
+                onClick = onOpenAbout,
+                modifier = Modifier.size(36.dp),
+            ) {
+                FontsBrandMark(
+                    contentDescription = stringResource(R.string.about_and_storage),
+                    modifier = Modifier.size(28.dp),
+                )
+            }
+        } else {
+            FontsBrandMark(modifier = Modifier.size(28.dp))
+        }
 
         // Pill Search Bar
         Row(
@@ -141,6 +168,7 @@ fun TopSearchHeader(
                     onKeyboardAction = { focusManager.clearFocus() },
                     modifier = Modifier
                         .fillMaxWidth()
+                        .focusRequester(searchFocusRequester)
                         .onFocusChanged { isSearchFocused = it.isFocused },
                 )
             }
@@ -259,10 +287,13 @@ fun ClearFocusOnImeDismissEffect(isFocused: Boolean) {
 }
 
 @Composable
-fun FontsBrandMark(modifier: Modifier = Modifier) {
+fun FontsBrandMark(
+    modifier: Modifier = Modifier,
+    contentDescription: String? = null,
+) {
     Image(
         painter = painterResource(R.drawable.ic_brand_family),
-        contentDescription = null,
+        contentDescription = contentDescription,
         modifier = modifier,
     )
 }

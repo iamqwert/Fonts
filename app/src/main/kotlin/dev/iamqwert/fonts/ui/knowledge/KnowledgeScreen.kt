@@ -87,6 +87,7 @@ fun KnowledgeScreen(
     onOpenLibrary: () -> Unit,
     isWideScreen: Boolean,
     modifier: Modifier = Modifier,
+    onOpenAbout: () -> Unit = {},
 ) {
     val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
     var query by rememberSaveable { mutableStateOf("") }
@@ -124,6 +125,7 @@ fun KnowledgeScreen(
                 onOpenBag = onOpenBag,
                 favoritesCount = favoritesCount,
                 onOpenLibrary = onOpenLibrary,
+                onOpenAbout = onOpenAbout,
                 modifier = Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 4.dp),

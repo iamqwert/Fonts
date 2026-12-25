@@ -60,6 +60,7 @@ import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.SymbolGlyph
+import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -323,6 +324,7 @@ private fun FavoriteFontRow(
                     style = MaterialTheme.typography.titleMedium,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.sharedFontTitle(entry.family),
                 )
                 Text(
                     text = if (entry.isVariable) "${entry.category} · VF" else entry.category,
@@ -458,6 +460,10 @@ private fun HistoryRow(
                     style = MaterialTheme.typography.titleSmall,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.sharedFontTitle(
+                        family = entry.key,
+                        enabled = entry.type == HistoryItemType.FONT,
+                    ),
                 )
                 val typeLabel = stringResource(
                     if (entry.type == HistoryItemType.FONT) R.string.history_type_font else R.string.history_type_icon,

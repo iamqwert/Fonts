@@ -31,6 +31,7 @@ import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.RemoveShoppingCart
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
@@ -45,6 +46,7 @@ import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
@@ -52,6 +54,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,19 +67,27 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.role
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.R
+import dev.iamqwert.fonts.data.cache.TypefaceCache
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
+import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import kotlinx.coroutines.launch
 import java.io.File
+import java.util.Locale
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(
@@ -142,6 +153,12 @@ fun FontDetailScreen(
     )
     val specimenText = specimenTextState.text.toString()
     var specimenSizeSp by remember(family.family) { mutableFloatStateOf(38f) }
+    var specimenLineHeightMultiplier by remember(family.family) { mutableFloatStateOf(1.38f) }
+    var specimenLetterSpacingSp by remember(family.family) { mutableFloatStateOf(0f) }
+    var activeSceneTab by remember(family.family) { mutableIntStateOf(0) }
+    val pairingSuggestion = remember(family.family, state.families) {
+        FontPairingHelper.suggestPairing(family, state.families)
+    }
 
     var loadedFile by remember(family.family) { mutableStateOf<File?>(null) }
     var isLoadingFont by remember(family.family) { mutableStateOf(true) }
@@ -334,6 +351,13 @@ fun FontDetailScreen(
                 }
             }
 
+            val composedFamily = remember(activeTypeface) {
+                activeTypeface?.let { FontFamily(it) } ?: FontFamily.SansSerif
+            }
+            val isTypographyModified = abs(specimenSizeSp - 38f) > 0.5f ||
+                abs(specimenLineHeightMultiplier - 1.38f) > 0.02f ||
+                abs(specimenLetterSpacingSp) > 0.05f
+
             // Interactive Specimen Tester
             Surface(
                 modifier = Modifier.fillMaxWidth(),
@@ -344,15 +368,31 @@ fun FontDetailScreen(
                     modifier = Modifier.padding(18.dp),
                     verticalArrangement = Arrangement.spacedBy(12.dp),
                 ) {
-                    Text(stringResource(R.string.type_tester), style = MaterialTheme.typography.titleSmall)
-                    val composedFamily = remember(activeTypeface) {
-                        activeTypeface?.let { FontFamily(it) } ?: FontFamily.SansSerif
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.type_tester), style = MaterialTheme.typography.titleSmall)
+                        if (isTypographyModified) {
+                            TextButton(
+                                onClick = {
+                                    specimenSizeSp = 38f
+                                    specimenLineHeightMultiplier = 1.38f
+                                    specimenLetterSpacingSp = 0f
+                                },
+                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            ) {
+                                Text(stringResource(R.string.reset))
+                            }
+                        }
                     }
                     Text(
                         text = specimenText.ifBlank { defaultPreview },
                         fontFamily = composedFamily,
                         fontSize = specimenSizeSp.sp,
-                        lineHeight = (specimenSizeSp * 1.38f).sp,
+                        lineHeight = (specimenSizeSp * specimenLineHeightMultiplier).sp,
+                        letterSpacing = specimenLetterSpacingSp.sp,
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -366,24 +406,50 @@ fun FontDetailScreen(
                             .fillMaxWidth()
                             .onFocusChanged { isSpecimenFocused = it.isFocused },
                     )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Text(
-                            text = "${specimenSizeSp.roundToInt()}sp",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        )
-                        ExpressiveSlider(
-                            value = specimenSizeSp,
-                            onValueChange = { specimenSizeSp = it },
-                            valueRange = 16f..72f,
-                            modifier = Modifier.weight(1f),
-                        )
+                    TypographySliderRow(
+                        label = stringResource(R.string.font_size),
+                        valueLabel = "${specimenSizeSp.roundToInt()}sp",
+                        value = specimenSizeSp,
+                        onValueChange = { specimenSizeSp = it },
+                        valueRange = 16f..72f,
+                    )
+                    TypographySliderRow(
+                        label = stringResource(R.string.line_height),
+                        valueLabel = String.format(Locale.US, "%.2f×", specimenLineHeightMultiplier),
+                        value = specimenLineHeightMultiplier,
+                        onValueChange = { specimenLineHeightMultiplier = it },
+                        valueRange = 1.0f..2.2f,
+                    )
+                    val letterSpacingLabel = if (abs(specimenLetterSpacingSp) < 0.05f) {
+                        "0.0sp"
+                    } else {
+                        String.format(Locale.US, "%+.1fsp", specimenLetterSpacingSp)
                     }
+                    TypographySliderRow(
+                        label = stringResource(R.string.letter_spacing),
+                        valueLabel = letterSpacingLabel,
+                        value = specimenLetterSpacingSp,
+                        onValueChange = { specimenLetterSpacingSp = it },
+                        valueRange = -2f..6f,
+                    )
                 }
             }
+
+            // Real UI Scene Previews (Article / Card / Heading+Body Pairing)
+            UiScenePreviewCard(
+                activeSceneTab = activeSceneTab,
+                onSelectSceneTab = { activeSceneTab = it },
+                currentFamilyName = family.family,
+                composedFamily = composedFamily,
+                lineHeightMultiplier = specimenLineHeightMultiplier,
+                letterSpacingSp = specimenLetterSpacingSp,
+                pairingSuggestion = pairingSuggestion,
+                typefaceCache = viewModel.typefaceCache,
+                onSendPairToCompare = { suggestion ->
+                    viewModel.setCompareFamilies(listOf(family.family, suggestion.partnerFamily.family))
+                    onOpenCompare()
+                },
+            )
 
             // Live Variable Axes controls
             if (family.isVariable) {
@@ -511,6 +577,263 @@ fun FontDetailScreen(
                     onShowMessage(copiedMsg)
                 },
             )
+        }
+    }
+}
+
+@Composable
+private fun TypographySliderRow(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+) {
+    Column {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        ExpressiveSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+        )
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+private fun UiScenePreviewCard(
+    activeSceneTab: Int,
+    onSelectSceneTab: (Int) -> Unit,
+    currentFamilyName: String,
+    composedFamily: FontFamily,
+    lineHeightMultiplier: Float,
+    letterSpacingSp: Float,
+    pairingSuggestion: FontPairingSuggestion?,
+    typefaceCache: TypefaceCache,
+    onSendPairToCompare: (FontPairingSuggestion) -> Unit,
+) {
+    val tabs = listOf(
+        stringResource(R.string.scene_article),
+        stringResource(R.string.scene_card),
+        stringResource(R.string.scene_pairing),
+    )
+
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(24.dp),
+        color = MaterialTheme.colorScheme.surfaceContainerLow,
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.ui_scene_preview),
+                style = MaterialTheme.typography.titleSmall,
+            )
+
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+            ) {
+                tabs.forEachIndexed { index, label ->
+                    ToggleButton(
+                        checked = activeSceneTab == index,
+                        onCheckedChange = { onSelectSceneTab(index) },
+                        modifier = Modifier
+                            .weight(1f)
+                            .semantics { role = Role.RadioButton },
+                        shapes = when (index) {
+                            0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                            tabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                            else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                        },
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            text = label,
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surface,
+            ) {
+                when (activeSceneTab) {
+                    0 -> Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.scene_article_meta),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                        Text(
+                            text = stringResource(R.string.scene_article_headline),
+                            fontFamily = composedFamily,
+                            fontSize = 22.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = (22f * lineHeightMultiplier.coerceIn(1.1f, 1.8f)).sp,
+                            letterSpacing = letterSpacingSp.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.scene_article_body),
+                            fontFamily = composedFamily,
+                            fontSize = 15.sp,
+                            lineHeight = (15f * lineHeightMultiplier).sp,
+                            letterSpacing = letterSpacingSp.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+
+                    1 -> Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        Surface(
+                            shape = CircleShape,
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Text(
+                                text = stringResource(R.string.scene_card_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.scene_card_title),
+                            fontFamily = composedFamily,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            lineHeight = (20f * lineHeightMultiplier.coerceIn(1.1f, 1.8f)).sp,
+                            letterSpacing = letterSpacingSp.sp,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Text(
+                            text = stringResource(R.string.scene_card_body),
+                            fontFamily = composedFamily,
+                            fontSize = 14.sp,
+                            lineHeight = (14f * lineHeightMultiplier).sp,
+                            letterSpacing = letterSpacingSp.sp,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.End,
+                        ) {
+                            Surface(
+                                shape = CircleShape,
+                                color = MaterialTheme.colorScheme.primary,
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.scene_card_action),
+                                    fontFamily = composedFamily,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = MaterialTheme.colorScheme.onPrimary,
+                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+                                )
+                            }
+                        }
+                    }
+
+                    else -> Column(
+                        modifier = Modifier.padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                    ) {
+                        if (pairingSuggestion != null) {
+                            val currentIsHeading = pairingSuggestion.headingFamily.family == currentFamilyName
+                            Text(
+                                text = "${stringResource(R.string.scene_pairing_heading, pairingSuggestion.headingFamily.label)} · ${stringResource(R.string.scene_pairing_body, pairingSuggestion.bodyFamily.label)}",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                            if (currentIsHeading) {
+                                Text(
+                                    text = stringResource(R.string.scene_article_headline),
+                                    fontFamily = composedFamily,
+                                    fontSize = 22.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    lineHeight = (22f * lineHeightMultiplier.coerceIn(1.1f, 1.8f)).sp,
+                                    letterSpacing = letterSpacingSp.sp,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                )
+                                FontPreviewText(
+                                    family = pairingSuggestion.bodyFamily.family,
+                                    text = stringResource(R.string.scene_article_body),
+                                    fontSize = 15.sp,
+                                    typefaceCache = typefaceCache,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    maxLines = 4,
+                                    useMenuSubset = false,
+                                )
+                            } else {
+                                FontPreviewText(
+                                    family = pairingSuggestion.headingFamily.family,
+                                    text = stringResource(R.string.scene_article_headline),
+                                    fontSize = 22.sp,
+                                    typefaceCache = typefaceCache,
+                                    color = MaterialTheme.colorScheme.onSurface,
+                                    maxLines = 2,
+                                    useMenuSubset = false,
+                                )
+                                Text(
+                                    text = stringResource(R.string.scene_article_body),
+                                    fontFamily = composedFamily,
+                                    fontSize = 15.sp,
+                                    lineHeight = (15f * lineHeightMultiplier).sp,
+                                    letterSpacing = letterSpacingSp.sp,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            FilledTonalButton(
+                                onClick = { onSendPairToCompare(pairingSuggestion) },
+                                shape = CircleShape,
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.size(8.dp))
+                                Text(stringResource(R.string.scene_pairing_compare))
+                            }
+                        } else {
+                            Text(
+                                text = stringResource(R.string.scene_article_headline),
+                                fontFamily = composedFamily,
+                                fontSize = 20.sp,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                    }
+                }
+            }
         }
     }
 }

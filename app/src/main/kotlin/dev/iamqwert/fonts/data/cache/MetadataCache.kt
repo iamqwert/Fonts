@@ -45,6 +45,18 @@ class MetadataCache(context: Context) {
         }
     }
 
+    suspend fun cacheSizeBytes(): Long = withContext(Dispatchers.IO) {
+        directorySizeBytes(cacheDir)
+    }
+
+    suspend fun clearCache() = withContext(Dispatchers.IO) {
+        fontsMutex.withLock {
+            iconsMutex.withLock {
+                clearDirectoryFiles(cacheDir)
+            }
+        }
+    }
+
     private fun writeAtomically(target: File, content: String) {
         cacheDir.mkdirs()
         val tmp = File(cacheDir, "${target.name}.part")

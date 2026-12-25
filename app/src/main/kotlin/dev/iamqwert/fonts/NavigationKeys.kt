@@ -20,3 +20,6 @@ data object LibraryRoute : NavKey
 
 @Serializable
 data object NotoRoute : NavKey
+
+@Serializable
+data object LicensesRoute : NavKey

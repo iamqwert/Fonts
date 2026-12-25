@@ -185,4 +185,44 @@
     <string name="shortcut_library_long">打开收藏与历史</string>
     <string name="shortcut_bag_short">购物袋</string>
     <string name="shortcut_bag_long">打开购物袋</string>
+
+    <string name="line_height">行高</string>
+    <string name="letter_spacing">字距</string>
+    <string name="ui_scene_preview">真实 UI 场景预览</string>
+    <string name="scene_article">文章</string>
+    <string name="scene_card">卡片</string>
+    <string name="scene_pairing">字体配对</string>
+    <string name="scene_article_headline">为现代屏幕打造富有表现力的排版</string>
+    <string name="scene_article_meta">排版指南 · 约 4 分钟阅读</string>
+    <string name="scene_article_body">优秀的字体在清晰易读与独特气质之间取得平衡，无论大字标题、紧凑标签还是长文阅读都能自然舒展。</string>
+    <string name="scene_card_badge">精选</string>
+    <string name="scene_card_title">Material 3 Expressive</string>
+    <string name="scene_card_body">直观预览标题、正文与按钮在同一张卡片容器中的层次与视觉节奏。</string>
+    <string name="scene_card_action">探索</string>
+    <string name="scene_pairing_heading">标题：%1$s</string>
+    <string name="scene_pairing_body">正文：%1$s</string>
+    <string name="scene_pairing_compare">送入并排对比</string>
+
+    <string name="about_and_storage">存储与关于</string>
+    <string name="about_version">版本 %1$s</string>
+    <string name="about_tagline">原生 Android 端 Google Fonts 与 Material Symbols 客户端。</string>
+    <string name="storage_section_title">本地缓存</string>
+    <string name="storage_fonts_cache">字体文件缓存</string>
+    <string name="storage_symbols_cache">图标字体缓存</string>
+    <string name="storage_metadata_cache">目录元数据</string>
+    <string name="storage_total">总计</string>
+    <string name="clear_cache">清理缓存</string>
+    <string name="cache_cleared">缓存已清理</string>
+    <string name="about_licenses_title">开源数据与许可</string>
+    <string name="about_licenses_body">字体与目录元数据来自 Google Fonts（SIL OFL / Apache 2.0 / UFL 许可）；Material Symbols 与 Material Icons 采用 Apache 2.0 许可。</string>
+    <string name="about_licenses_entry_subtitle">第三方依赖、商标免责与许可证全文</string>
+    <string name="licenses_title">开放源代码许可</string>
+    <string name="licenses_count_subtitle">共 %1$d / %2$d 项声明</string>
+    <string name="licenses_trademark_title">非官方客户端与商标声明</string>
+    <string name="licenses_trademark_body">本应用为独立开源客户端，与 Google LLC 无隶属、背书或赞助关系；Google Fonts、Material Symbols、Material Icons、Noto 与 Android 均为 Google LLC 的商标。</string>
+    <string name="licenses_assets_title">字体与图标资产许可说明</string>
+    <string name="licenses_assets_body">Material Symbols 与 Material Icons 采用 Apache License 2.0 许可；通过 Google Fonts 获取的各字体分别遵循其作者声明的开源许可（主要为 SIL OFL 1.1、Apache 2.0 或 UFL 1.0），商用再分发前请核对对应字体的具体许可条款。</string>
+    <string name="licenses_search_hint">搜索开源库、包名或协议</string>
+    <string name="licenses_view_full_text">查看许可全文</string>
+    <string name="licenses_homepage">项目主页</string>
 </resources>

@@ -58,6 +58,7 @@ import dev.iamqwert.fonts.data.local.NotoScriptInfo
 import dev.iamqwert.fonts.data.local.NotoStyleFilter
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.ui.components.FontPreviewText
+import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
@@ -380,6 +381,7 @@ private fun NotoFamilyCard(
                         color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.sharedFontTitle(item.family),
                     )
                     val metaLabel = if (item.isVariable) {
                         stringResource(R.string.axes_count, item.axes.size)

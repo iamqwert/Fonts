@@ -1,6 +1,6 @@
 package dev.iamqwert.fonts.data.repository
 
-import dev.iamqwert.fonts.data.local.PreferencesStore
+import dev.iamqwert.fonts.data.local.PreferencesDataSource
 import dev.iamqwert.fonts.data.model.BrowsingHistoryEntry
 import dev.iamqwert.fonts.data.model.FavoriteFontEntry
 import dev.iamqwert.fonts.data.model.FavoriteIconEntry
@@ -13,7 +13,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 
 class LibraryRepository(
-    private val preferencesStore: PreferencesStore,
+    private val preferencesStore: PreferencesDataSource,
 ) {
     val libraryState: Flow<LibraryState> = preferencesStore.libraryState
 
