@@ -262,4 +262,11 @@
     <string name="preview_preset_alphabet">字母表</string>
     <string name="preview_preset_numerals">数字</string>
     <string name="preview_paragraph_sample">好的排版在读完第一个句子前就已定下基调。均衡的字距、舒适的行高与清晰的字形比例，能让长文阅读变得自然流畅。</string>
+    <string name="bag_embed_code">导出代码</string>
+    <string name="code_css_import">CSS @import</string>
+    <string name="icon_copy_name">复制名称</string>
+    <string name="icon_copy_codepoint">码位</string>
+    <string name="icon_copy_axes">CSS 轴配置</string>
+    <string name="code_flutter">Flutter</string>
+    <string name="code_ios">iOS SwiftUI</string>
 </resources>

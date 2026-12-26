@@ -51,4 +51,29 @@ class BagRepositoryTest {
         repo.clearAll()
         assertEquals(0, repo.bagState.first().totalCount)
     }
+
+    @Test
+    fun toggleAndRemoveFontVariant_managesPerStyleSelections() = runTest {
+        val prefs = FakePreferencesDataSource()
+        val repo = BagRepository(prefs)
+
+        repo.toggleFontVariant("Roboto", "Sans Serif", isVariable = false, variant = "700")
+        repo.toggleFontVariant("Roboto", "Sans Serif", isVariable = false, variant = "400i")
+        repo.toggleFontVariant("Roboto", "Sans Serif", isVariable = false, variant = "400")
+
+        val state1 = repo.bagState.first()
+        assertTrue(state1.containsFontVariant("Roboto", "400"))
+        assertTrue(state1.containsFontVariant("Roboto", "400i"))
+        assertTrue(state1.containsFontVariant("Roboto", "700"))
+        assertEquals(listOf("400", "400i", "700"), state1.findFont("Roboto")?.selectedVariants)
+
+        // Toggling existing variant removes only that variant
+        repo.toggleFontVariant("Roboto", "Sans Serif", isVariable = false, variant = "400i")
+        assertEquals(listOf("400", "700"), repo.bagState.first().findFont("Roboto")?.selectedVariants)
+
+        // Removing all remaining variants removes the font from the bag
+        repo.removeFontVariant("Roboto", "400")
+        repo.removeFontVariant("Roboto", "700")
+        assertFalse(repo.bagState.first().containsFont("Roboto"))
+    }
 }

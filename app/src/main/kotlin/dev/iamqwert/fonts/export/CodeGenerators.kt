@@ -80,6 +80,37 @@ object CodeGenerators {
         }
     }
 
+    fun iconFlutterSnippet(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes): String {
+        val hex = icon.codepointHex.lowercase()
+        return if (style.isVariable) {
+            """
+                Icon(
+                  IconData(0x$hex, fontFamily: '${style.cssFamily}'),
+                  size: ${formatNum(axes.opticalSize)}.0,
+                  fill: ${formatNum(axes.fill)}.0,
+                  weight: ${formatNum(axes.weight)}.0,
+                  grade: ${formatNum(axes.grade)}.0,
+                  opticalSize: ${formatNum(axes.opticalSize)}.0,
+                )
+            """.trimIndent()
+        } else {
+            """
+                Icon(
+                  IconData(0x$hex, fontFamily: '${style.cssFamily}'),
+                  size: 24.0,
+                )
+            """.trimIndent()
+        }
+    }
+
+    fun iconIosSnippet(icon: SymbolIconItem, style: SymbolStyle, axes: SymbolAxes): String {
+        val hex = icon.codepointHex.uppercase()
+        return """
+            Text("\u{$hex}")
+                .font(.custom("${style.cssFamily}", size: ${formatNum(axes.opticalSize)}))
+        """.trimIndent()
+    }
+
     fun svgToVectorDrawableXml(svg: String, sizeDp: Int = 24): String {
         val viewBox = VIEWBOX_REGEX.find(svg)?.groupValues?.getOrNull(1)
             ?.split(Regex("[\\s,]+"))
@@ -166,19 +197,7 @@ object CodeGenerators {
     }
 
     fun bagWebLink(bag: SelectionBagState): String {
-        val params = mutableListOf<String>()
-        bag.fonts.forEach { font ->
-            params.add("family=" + buildFontQueryParam(font.family, font.isVariable, font.selectedAxes, font.selectedWeight))
-        }
-        bag.icons.groupBy { it.style }.forEach { (style, icons) ->
-            val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
-            if (style.isVariable) {
-                val names = icons.map { it.name }.distinct().sorted().joinToString(",")
-                params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
-            } else {
-                params.add("family=$fam")
-            }
-        }
+        val params = buildBagQueryParams(bag)
         if (params.isEmpty()) return ""
         val href = "https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap"
         return """
@@ -189,19 +208,7 @@ object CodeGenerators {
     }
 
     fun bagCssImport(bag: SelectionBagState): String {
-        val params = mutableListOf<String>()
-        bag.fonts.forEach { font ->
-            params.add("family=" + buildFontQueryParam(font.family, font.isVariable, font.selectedAxes, font.selectedWeight))
-        }
-        bag.icons.groupBy { it.style }.forEach { (style, icons) ->
-            val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
-            if (style.isVariable) {
-                val names = icons.map { it.name }.distinct().sorted().joinToString(",")
-                params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
-            } else {
-                params.add("family=$fam")
-            }
-        }
+        val params = buildBagQueryParams(bag)
         if (params.isEmpty()) return ""
         return """@import url('https://fonts.googleapis.com/css2?${params.joinToString("&")}&display=swap');"""
     }
@@ -211,13 +218,19 @@ object CodeGenerators {
         bag.fonts.forEach { font: BagFontItem ->
             val valName = font.family.replace(Regex("[^A-Za-z0-9]"), "").replaceFirstChar { it.uppercase() }
             val resName = font.family.lowercase().replace(Regex("[^a-z0-9]+"), "_").trim('_')
-            sections.add(
-                """
-                val ${valName}FontFamily = FontFamily(
-                    Font(R.font.$resName, FontWeight(${font.selectedWeight}))
-                )
-                """.trimIndent(),
-            )
+            val variants = dev.iamqwert.fonts.data.model.sortBagVariants(font.effectiveVariants())
+            val fontEntries = variants.joinToString(",\n") { variant ->
+                val isItalic = variant.endsWith("i")
+                val weight = variant.removeSuffix("i").toIntOrNull() ?: font.selectedWeight
+                val resSuffix = if (variants.size > 1 || isItalic) {
+                    if (isItalic) "_${weight}_italic" else "_$weight"
+                } else {
+                    ""
+                }
+                val styleArg = if (isItalic) ", style = FontStyle.Italic" else ""
+                "    Font(R.font.$resName$resSuffix, FontWeight($weight)$styleArg)"
+            }
+            sections.add("val ${valName}FontFamily = FontFamily(\n$fontEntries\n)")
         }
         if (bag.icons.isNotEmpty()) {
             val entries = bag.icons.joinToString("\n") { icon: BagIconItem ->
@@ -228,13 +241,58 @@ object CodeGenerators {
         return sections.joinToString("\n\n")
     }
 
+    private fun buildBagQueryParams(bag: SelectionBagState): List<String> {
+        val params = mutableListOf<String>()
+        bag.fonts.forEach { font ->
+            params.add(
+                "family=" + buildFontQueryParam(
+                    family = font.family,
+                    isVariable = font.isVariable,
+                    selectedAxes = font.selectedAxes,
+                    weight = font.selectedWeight,
+                    selectedVariants = font.selectedVariants,
+                ),
+            )
+        }
+        bag.icons.groupBy { it.style }.forEach { (style, icons) ->
+            val fam = URLEncoder.encode(style.cssFamily, Charsets.UTF_8.name())
+            if (style.isVariable) {
+                val names = icons.map { it.name }.distinct().sorted().joinToString(",")
+                params.add("family=$fam:opsz,wght,FILL,GRAD@20..48,100..700,0..1,-50..200&icon_names=$names")
+            } else {
+                params.add("family=$fam")
+            }
+        }
+        return params
+    }
+
     private fun buildFontQueryParam(
         family: String,
         isVariable: Boolean,
         selectedAxes: Map<String, Float>,
         weight: Int,
+        selectedVariants: List<String> = emptyList(),
     ): String {
         val encoded = URLEncoder.encode(family, Charsets.UTF_8.name())
+        val normalizedVariants = dev.iamqwert.fonts.data.model.sortBagVariants(selectedVariants)
+        if (normalizedVariants.isNotEmpty()) {
+            val parsed = normalizedVariants.map { token ->
+                val isItalic = token.endsWith("i")
+                val w = token.removeSuffix("i").toIntOrNull() ?: 400
+                isItalic to w
+            }
+            val hasItalic = parsed.any { it.first }
+            if (hasItalic) {
+                val tuples = parsed
+                    .sortedWith(compareBy<Pair<Boolean, Int>>({ it.first }, { it.second }))
+                    .joinToString(";") { (ital, w) -> "${if (ital) 1 else 0},$w" }
+                return "$encoded:ital,wght@$tuples"
+            }
+            if (parsed.size > 1 || !isVariable || selectedAxes.isEmpty()) {
+                val weights = parsed.map { it.second }.distinct().sorted()
+                return if (weights == listOf(400)) encoded else "$encoded:wght@${weights.joinToString(";")}"
+            }
+        }
         return if (isVariable && selectedAxes.isNotEmpty()) {
             val sorted = selectedAxes.entries.sortedBy { it.key }
             val tags = sorted.joinToString(",") { it.key }

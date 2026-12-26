@@ -5,6 +5,7 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,6 +29,7 @@ import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.Code
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Contrast
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
@@ -239,12 +241,19 @@ fun IconDetailContent(
     val htmlSnippet = remember(icon, style, axes) {
         CodeGenerators.iconHtmlSnippet(icon, style, axes)
     }
+    val flutterSnippet = remember(icon, style, axes) {
+        CodeGenerators.iconFlutterSnippet(icon, style, axes)
+    }
+    val iosSnippet = remember(icon, style, axes) {
+        CodeGenerators.iconIosSnippet(icon, style, axes)
+    }
     val vectorXml = remember(svg) {
         svg?.let { CodeGenerators.svgToVectorDrawableXml(it) }
     }
     val composeImageVector = remember(svg, icon.name) {
         svg?.let { CodeGenerators.svgToComposeImageVector(it, icon.name) }
     }
+    var selectedCodeTab by remember(icon.name, style) { mutableIntStateOf(0) }
 
     val scrollState = rememberScrollState()
     val isCompactPreview = scrollState.value > 24
@@ -552,42 +561,128 @@ fun IconDetailContent(
             }
         }
 
-        // Code Snippets
-        CodeSnippetCard(
-            title = stringResource(R.string.code_html),
-            code = htmlSnippet,
-            onCopy = {
-                FileExporter.copyText(context, icon.name, it)
-                onShowMessage(copiedMsg)
-            },
-        )
+        // Quick copy chips: icon name, codepoint, CSS variable axes
+        FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            AssistChip(
+                onClick = {
+                    FileExporter.copyText(context, icon.name, icon.name)
+                    onShowMessage(copiedMsg)
+                },
+                label = { Text(icon.name, style = MaterialTheme.typography.labelSmall) },
+                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(14.dp)) },
+                shape = CircleShape,
+            )
+            AssistChip(
+                onClick = {
+                    FileExporter.copyText(context, "codepoint", icon.codepointHex.lowercase())
+                    onShowMessage(copiedMsg)
+                },
+                label = { Text("${stringResource(R.string.icon_copy_codepoint)} ${icon.codepointHex.lowercase()}", style = MaterialTheme.typography.labelSmall) },
+                leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(14.dp)) },
+                shape = CircleShape,
+            )
+            if (style.isVariable) {
+                AssistChip(
+                    onClick = {
+                        val cssAxes = "font-variation-settings: ${axes.toVariationSettings()};"
+                        FileExporter.copyText(context, "axes", cssAxes)
+                        onShowMessage(copiedMsg)
+                    },
+                    label = { Text(stringResource(R.string.icon_copy_axes), style = MaterialTheme.typography.labelSmall) },
+                    leadingIcon = { Icon(Icons.Rounded.ContentCopy, null, Modifier.size(14.dp)) },
+                    shape = CircleShape,
+                )
+            }
+        }
 
-        if (isLoadingSvg) {
-            Box(
+        // Platform code switcher (Web / Android XML / Compose / Flutter / iOS)
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            val platformTabs = listOf(
+                "Web",
+                "Android",
+                "Compose",
+                stringResource(R.string.code_flutter),
+                "iOS",
+            )
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(vertical = 12.dp),
-                contentAlignment = Alignment.Center,
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
             ) {
-                CircularWavyProgressIndicator()
+                platformTabs.forEachIndexed { index, label ->
+                    FilterChip(
+                        selected = selectedCodeTab == index,
+                        onClick = { selectedCodeTab = index },
+                        label = { Text(label, style = MaterialTheme.typography.labelMedium) },
+                        shape = CircleShape,
+                    )
+                }
             }
-        } else {
-            if (composeImageVector != null) {
-                CodeSnippetCard(
-                    title = stringResource(R.string.code_image_vector),
-                    code = composeImageVector,
+
+            when (selectedCodeTab) {
+                0 -> CodeSnippetCard(
+                    title = stringResource(R.string.code_html),
+                    code = htmlSnippet,
                     onCopy = {
-                        FileExporter.copyText(context, "${icon.name}.kt", it)
+                        FileExporter.copyText(context, icon.name, it)
                         onShowMessage(copiedMsg)
                     },
                 )
-            }
-            if (vectorXml != null) {
-                CodeSnippetCard(
-                    title = stringResource(R.string.code_vector_xml),
-                    code = vectorXml,
+                1 -> if (isLoadingSvg) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularWavyProgressIndicator()
+                    }
+                } else if (vectorXml != null) {
+                    CodeSnippetCard(
+                        title = stringResource(R.string.code_vector_xml),
+                        code = vectorXml,
+                        onCopy = {
+                            FileExporter.copyText(context, "${icon.name}.xml", it)
+                            onShowMessage(copiedMsg)
+                        },
+                    )
+                }
+                2 -> if (isLoadingSvg) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 12.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        CircularWavyProgressIndicator()
+                    }
+                } else if (composeImageVector != null) {
+                    CodeSnippetCard(
+                        title = stringResource(R.string.code_image_vector),
+                        code = composeImageVector,
+                        onCopy = {
+                            FileExporter.copyText(context, "${icon.name}.kt", it)
+                            onShowMessage(copiedMsg)
+                        },
+                    )
+                }
+                3 -> CodeSnippetCard(
+                    title = stringResource(R.string.code_flutter),
+                    code = flutterSnippet,
                     onCopy = {
-                        FileExporter.copyText(context, "${icon.name}.xml", it)
+                        FileExporter.copyText(context, "${icon.name}.dart", it)
+                        onShowMessage(copiedMsg)
+                    },
+                )
+                else -> CodeSnippetCard(
+                    title = stringResource(R.string.code_ios),
+                    code = iosSnippet,
+                    onCopy = {
+                        FileExporter.copyText(context, "${icon.name}.swift", it)
                         onShowMessage(copiedMsg)
                     },
                 )

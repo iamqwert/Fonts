@@ -262,4 +262,11 @@
     <string name="preview_preset_alphabet">Alphabet</string>
     <string name="preview_preset_numerals">Numerals</string>
     <string name="preview_paragraph_sample">Typography shapes how ideas feel before a single word is finished. Balanced spacing, clear rhythm, and legible proportions turn dense text into an effortless reading experience.</string>
+    <string name="bag_embed_code">Embed code</string>
+    <string name="code_css_import">CSS @import</string>
+    <string name="icon_copy_name">Copy name</string>
+    <string name="icon_copy_codepoint">Codepoint</string>
+    <string name="icon_copy_axes">CSS axes</string>
+    <string name="code_flutter">Flutter</string>
+    <string name="code_ios">iOS SwiftUI</string>
 </resources>

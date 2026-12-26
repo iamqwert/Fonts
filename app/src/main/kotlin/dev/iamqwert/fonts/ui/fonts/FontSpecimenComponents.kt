@@ -18,10 +18,13 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AddShoppingCart
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.RemoveShoppingCart
 import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -166,9 +169,11 @@ internal fun FontStylesWaterfallCard(
     loadedFile: File?,
     baseAxes: Map<String, Float>,
     selectedVariant: FontStyleVariant?,
+    selectedBagVariants: Set<String>,
     typefaceCache: TypefaceCache,
     isChinese: Boolean,
     onSelectVariant: (FontStyleVariant) -> Unit,
+    onToggleVariantInBag: (FontStyleVariant) -> Unit,
 ) {
     val variants = remember(family.family, family.variants) {
         parseFontStyleVariants(family.variants)
@@ -206,6 +211,7 @@ internal fun FontStylesWaterfallCard(
             }
 
             visibleVariants.forEach { variant ->
+                val normalizedKey = if (variant.italic) "${variant.weight}i" else variant.weight.toString()
                 StyleWaterfallRow(
                     family = family,
                     variant = variant,
@@ -213,9 +219,11 @@ internal fun FontStylesWaterfallCard(
                     loadedFile = loadedFile,
                     baseAxes = baseAxes,
                     isSelected = selectedVariant == variant,
+                    inBag = selectedBagVariants.contains(normalizedKey),
                     typefaceCache = typefaceCache,
                     isChinese = isChinese,
                     onClick = { onSelectVariant(variant) },
+                    onToggleBag = { onToggleVariantInBag(variant) },
                 )
             }
 
@@ -247,9 +255,11 @@ private fun StyleWaterfallRow(
     loadedFile: File?,
     baseAxes: Map<String, Float>,
     isSelected: Boolean,
+    inBag: Boolean,
     typefaceCache: TypefaceCache,
     isChinese: Boolean,
     onClick: () -> Unit,
+    onToggleBag: () -> Unit,
 ) {
     var rowTypeface by remember(family.family, variant.weight, variant.italic) {
         mutableStateOf<Typeface?>(null)
@@ -323,20 +333,37 @@ private fun StyleWaterfallRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically,
             ) {
-                Text(
-                    text = fontStyleDisplayName(variant, isChinese),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (isSelected) {
-                        MaterialTheme.colorScheme.primary
-                    } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
-                    },
-                )
-                if (isSelected) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier.weight(1f),
+                ) {
                     Text(
-                        text = stringResource(R.string.detail_style_active),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.primary,
+                        text = fontStyleDisplayName(variant, isChinese),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (isSelected) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                    )
+                    if (isSelected) {
+                        Text(
+                            text = stringResource(R.string.detail_style_active),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    }
+                }
+                IconButton(
+                    onClick = onToggleBag,
+                    modifier = Modifier.size(32.dp),
+                ) {
+                    Icon(
+                        imageVector = if (inBag) Icons.Rounded.RemoveShoppingCart else Icons.Rounded.AddShoppingCart,
+                        contentDescription = stringResource(if (inBag) R.string.remove_from_bag else R.string.add_to_bag),
+                        tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(18.dp),
                     )
                 }
             }

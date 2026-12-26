@@ -539,8 +539,25 @@ class FontsViewModel internal constructor(
                     category = family.category,
                     selectedAxes = axes,
                     selectedWeight = weight,
+                    selectedVariants = listOf(weight.toString()),
                     isVariable = family.isVariable,
                 ),
+            )
+        }
+    }
+
+    fun toggleFontVariantInBag(
+        family: FontFamilyItem,
+        variant: String,
+        axes: Map<String, Float> = emptyMap(),
+    ) {
+        viewModelScope.launch {
+            bagRepository.toggleFontVariant(
+                family = family.family,
+                category = family.category,
+                isVariable = family.isVariable,
+                variant = variant,
+                axes = axes,
             )
         }
     }

@@ -572,6 +572,14 @@ fun FontDetailScreen(
                 }
             }
 
+            val selectedBagVariants = remember(state.bag, family.family) {
+                state.bag.findFont(family.family)
+                    ?.effectiveVariants()
+                    ?.map { dev.iamqwert.fonts.data.model.normalizeBagVariant(it) }
+                    ?.toSet()
+                    ?: emptySet()
+            }
+
             // Specimen Styles Waterfall
             FontStylesWaterfallCard(
                 family = family,
@@ -579,6 +587,7 @@ fun FontDetailScreen(
                 loadedFile = loadedFile,
                 baseAxes = currentAxesMap,
                 selectedVariant = activeStyleVariant,
+                selectedBagVariants = selectedBagVariants,
                 typefaceCache = viewModel.typefaceCache,
                 isChinese = isChinese,
                 onSelectVariant = { variant ->
@@ -602,6 +611,10 @@ fun FontDetailScreen(
                     } else {
                         selectedStaticVariant = variant
                     }
+                },
+                onToggleVariantInBag = { variant ->
+                    val variantKey = if (variant.italic) "${variant.weight}i" else variant.weight.toString()
+                    viewModel.toggleFontVariantInBag(family, variantKey, currentAxesMap)
                 },
             )
 

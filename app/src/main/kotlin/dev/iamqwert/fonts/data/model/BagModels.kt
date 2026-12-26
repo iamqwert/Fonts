@@ -17,10 +17,14 @@ data class BagFontItem(
     val category: String = "Sans Serif",
     val selectedAxes: Map<String, Float> = emptyMap(),
     val selectedWeight: Int = 400,
+    val selectedVariants: List<String> = emptyList(),
     val isVariable: Boolean = false,
     val addedAtMillis: Long = System.currentTimeMillis(),
 ) {
     val id: String get() = "font:${family.lowercase()}"
+
+    fun effectiveVariants(): List<String> =
+        selectedVariants.ifEmpty { listOf(selectedWeight.toString()) }
 }
 
 @Immutable
@@ -46,9 +50,42 @@ data class SelectionBagState(
     val totalCount: Int get() = fonts.size + icons.size
     val isEmpty: Boolean get() = fonts.isEmpty() && icons.isEmpty()
 
+    fun findFont(family: String): BagFontItem? =
+        fonts.firstOrNull { it.family.equals(family, ignoreCase = true) }
+
     fun containsFont(family: String): Boolean =
-        fonts.any { it.family.equals(family, ignoreCase = true) }
+        findFont(family) != null
+
+    fun containsFontVariant(family: String, variant: String): Boolean {
+        val item = findFont(family) ?: return false
+        val normalized = normalizeBagVariant(variant)
+        return item.effectiveVariants().any { normalizeBagVariant(it) == normalized }
+    }
 
     fun containsIcon(name: String, style: SymbolStyle): Boolean =
         icons.any { it.name == name && it.style == style }
 }
+
+internal fun normalizeBagVariant(raw: String): String {
+    val token = raw.trim().lowercase()
+    return when (token) {
+        "regular", "" -> "400"
+        "italic" -> "400i"
+        else -> {
+            val isItalic = token.endsWith("italic") || token.endsWith("i")
+            val weight = token.removeSuffix("italic").removeSuffix("i").toIntOrNull() ?: 400
+            if (isItalic) "${weight}i" else weight.toString()
+        }
+    }
+}
+
+internal fun sortBagVariants(variants: Collection<String>): List<String> =
+    variants
+        .map(::normalizeBagVariant)
+        .distinct()
+        .sortedWith(
+            compareBy<String>(
+                { it.removeSuffix("i").toIntOrNull() ?: 400 },
+                { it.endsWith("i") },
+            ),
+        )

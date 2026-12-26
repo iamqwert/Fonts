@@ -78,4 +78,44 @@ class CodeGeneratorsTest {
         assertTrue(CodeGenerators.svgToVectorDrawableXml(svg).startsWith("<vector xmlns:android="))
         assertTrue(CodeGenerators.svgToComposeImageVector(svg, "settings").startsWith("val Settings: ImageVector by lazy {"))
     }
+
+    @Test
+    fun bagEmbedGenerators_emitCss2ItalicAndMultiWeightAndComposeVariants() {
+        val bag = dev.iamqwert.fonts.data.model.SelectionBagState(
+            fonts = listOf(
+                dev.iamqwert.fonts.data.model.BagFontItem(
+                    family = "Playfair Display",
+                    category = "Serif",
+                    selectedWeight = 400,
+                    selectedVariants = listOf("700i", "400", "700"),
+                ),
+            ),
+        )
+        val link = CodeGenerators.bagWebLink(bag)
+        val cssImport = CodeGenerators.bagCssImport(bag)
+        val compose = CodeGenerators.bagComposeBundle(bag)
+
+        assertTrue(link.contains("family=Playfair+Display:ital,wght@0,400;0,700;1,700"))
+        assertTrue(cssImport.contains("family=Playfair+Display:ital,wght@0,400;0,700;1,700"))
+        assertTrue(compose.contains("Font(R.font.playfair_display_400, FontWeight(400))"))
+        assertTrue(compose.contains("Font(R.font.playfair_display_700, FontWeight(700))"))
+        assertTrue(compose.contains("Font(R.font.playfair_display_700_italic, FontWeight(700), style = FontStyle.Italic)"))
+    }
+
+    @Test
+    fun iconPlatformSnippets_generateFlutterAndIosCode() {
+        val icon = dev.iamqwert.fonts.data.model.SymbolIconItem(
+            name = "home",
+            codepoint = 0xE88A,
+        )
+        val axes = SymbolAxes(fill = 1f, weight = 500f, grade = 0f, opticalSize = 24f)
+
+        val flutter = CodeGenerators.iconFlutterSnippet(icon, SymbolStyle.OUTLINED, axes)
+        val ios = CodeGenerators.iconIosSnippet(icon, SymbolStyle.OUTLINED, axes)
+
+        assertTrue(flutter.contains("IconData(0xe88a, fontFamily: 'Material Symbols Outlined')"))
+        assertTrue(flutter.contains("weight: 500.0"))
+        assertTrue(ios.contains("""Text("\u{E88A}")"""))
+        assertTrue(ios.contains("Material Symbols Outlined"))
+    }
 }

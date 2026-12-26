@@ -23,6 +23,10 @@ class BagViewModel(
         viewModelScope.launch { bagRepository.removeFont(family) }
     }
 
+    fun removeFontVariant(family: String, variant: String) {
+        viewModelScope.launch { bagRepository.removeFontVariant(family, variant) }
+    }
+
     fun removeIcon(name: String, style: SymbolStyle) {
         viewModelScope.launch { bagRepository.removeIcon(name, style) }
     }
