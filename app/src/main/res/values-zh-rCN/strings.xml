@@ -269,4 +269,5 @@
     <string name="icon_copy_axes">CSS 轴配置</string>
     <string name="code_flutter">Flutter</string>
     <string name="code_ios">iOS SwiftUI</string>
+    <string name="filter_sliders_active">已设 %1$d 项</string>
 </resources>

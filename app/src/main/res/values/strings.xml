@@ -269,4 +269,5 @@
     <string name="icon_copy_axes">CSS axes</string>
     <string name="code_flutter">Flutter</string>
     <string name="code_ios">iOS SwiftUI</string>
+    <string name="filter_sliders_active">%1$d active</string>
 </resources>

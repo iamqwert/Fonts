@@ -2,8 +2,11 @@ package dev.iamqwert.fonts.ui.fonts
 
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -13,21 +16,22 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.ExpandLess
 import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
@@ -57,7 +61,11 @@ import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(
+    ExperimentalMaterial3Api::class,
+    ExperimentalMaterial3ExpressiveApi::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 internal fun FontFiltersSheet(
     state: FontsUiState,
@@ -167,96 +175,35 @@ internal fun FontFiltersSheet(
                 }
             }
 
-            // Properties & Technology card
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainer,
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.font_properties),
-                        style = MaterialTheme.typography.titleSmall,
-                        modifier = Modifier.padding(bottom = 4.dp),
-                    )
-                    FilterSwitchRow(
-                        label = stringResource(R.string.variable_only),
-                        checked = state.filter.variableOnly,
-                        onCheckedChange = onToggleVariable,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    FilterSwitchRow(
-                        label = stringResource(R.string.color_only),
-                        checked = state.filter.colorOnly,
-                        onCheckedChange = onToggleColor,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    FilterSwitchRow(
-                        label = stringResource(R.string.italic_only),
-                        checked = state.filter.hasItalicOnly,
-                        onCheckedChange = onToggleItalic,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    FilterSwitchRow(
-                        label = stringResource(R.string.noto_only),
-                        checked = state.filter.notoOnly,
-                        onCheckedChange = onToggleNoto,
-                    )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    FilterSliderRow(
-                        label = stringResource(R.string.min_styles),
-                        valueLabel = if (state.filter.minStyles <= 1) {
-                            stringResource(R.string.min_styles_any)
-                        } else {
-                            stringResource(R.string.min_styles_value, state.filter.minStyles)
-                        },
-                        value = state.filter.minStyles.toFloat(),
-                        onValueChange = { onMinStylesChange(it.roundToInt()) },
-                        valueRange = 1f..18f,
-                    )
-                    FilterSliderRow(
-                        label = stringResource(R.string.filter_thickness),
-                        valueLabel = if (state.filter.minThickness <= 0) {
-                            stringResource(R.string.min_styles_any)
-                        } else {
-                            stringResource(R.string.property_level_value, state.filter.minThickness)
-                        },
-                        value = state.filter.minThickness.toFloat(),
-                        onValueChange = { onMinThicknessChange(it.roundToInt()) },
-                        valueRange = 0f..10f,
-                        steps = 9,
-                    )
-                    FilterSliderRow(
-                        label = stringResource(R.string.filter_slant),
-                        valueLabel = if (state.filter.minSlant <= 0) {
-                            stringResource(R.string.min_styles_any)
-                        } else {
-                            stringResource(R.string.property_level_value, state.filter.minSlant)
-                        },
-                        value = state.filter.minSlant.toFloat(),
-                        onValueChange = { onMinSlantChange(it.roundToInt()) },
-                        valueRange = 0f..10f,
-                        steps = 9,
-                    )
-                    FilterSliderRow(
-                        label = stringResource(R.string.filter_width),
-                        valueLabel = if (state.filter.minWidth <= 0) {
-                            stringResource(R.string.min_styles_any)
-                        } else {
-                            stringResource(R.string.property_level_value, state.filter.minWidth)
-                        },
-                        value = state.filter.minWidth.toFloat(),
-                        onValueChange = { onMinWidthChange(it.roundToInt()) },
-                        valueRange = 0f..10f,
-                        steps = 9,
-                    )
-                }
-            }
-
             val isChinese = rememberIsChinese()
+
+            // Quick boolean feature chips (compact replacement for 4 full-width switches)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                QuickToggleChip(
+                    label = stringResource(R.string.variable_only),
+                    selected = state.filter.variableOnly,
+                    onClick = { onToggleVariable(!state.filter.variableOnly) },
+                )
+                QuickToggleChip(
+                    label = stringResource(R.string.color_only),
+                    selected = state.filter.colorOnly,
+                    onClick = { onToggleColor(!state.filter.colorOnly) },
+                )
+                QuickToggleChip(
+                    label = stringResource(R.string.italic_only),
+                    selected = state.filter.hasItalicOnly,
+                    onClick = { onToggleItalic(!state.filter.hasItalicOnly) },
+                )
+                QuickToggleChip(
+                    label = stringResource(R.string.noto_only),
+                    selected = state.filter.notoOnly,
+                    onClick = { onToggleNoto(!state.filter.notoOnly) },
+                )
+            }
 
             // Classification (Category)
             CollapsibleFilterSection(title = stringResource(R.string.category)) {
@@ -266,6 +213,114 @@ internal fun FontFiltersSheet(
                         selected = state.filter.selectedCategories.contains(cat),
                         onClick = { onToggleCategory(cat) },
                     )
+                }
+            }
+
+            // Collapsible visual & style count sliders
+            val activeSliderCount = (if (state.filter.minStyles > 1) 1 else 0) +
+                (if (state.filter.minThickness > 0) 1 else 0) +
+                (if (state.filter.minSlant > 0) 1 else 0) +
+                (if (state.filter.minWidth > 0) 1 else 0)
+            var slidersExpanded by remember { mutableStateOf(activeSliderCount > 0) }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .animateContentSize(),
+                shape = RoundedCornerShape(20.dp),
+                color = MaterialTheme.colorScheme.surfaceContainer,
+            ) {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { slidersExpanded = !slidersExpanded }
+                            .padding(horizontal = 16.dp, vertical = 14.dp),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.font_properties),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = if (activeSliderCount > 0) {
+                                    stringResource(R.string.filter_sliders_active, activeSliderCount)
+                                } else {
+                                    stringResource(R.string.min_styles_any)
+                                },
+                                style = MaterialTheme.typography.labelMedium,
+                                color = if (activeSliderCount > 0) {
+                                    MaterialTheme.colorScheme.primary
+                                } else {
+                                    MaterialTheme.colorScheme.onSurfaceVariant
+                                },
+                            )
+                            Icon(
+                                imageVector = if (slidersExpanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                                contentDescription = stringResource(if (slidersExpanded) R.string.collapse else R.string.expand),
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(20.dp),
+                            )
+                        }
+                    }
+                    if (slidersExpanded) {
+                        Column(
+                            modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            FilterSliderRow(
+                                label = stringResource(R.string.min_styles),
+                                valueLabel = if (state.filter.minStyles <= 1) {
+                                    stringResource(R.string.min_styles_any)
+                                } else {
+                                    stringResource(R.string.min_styles_value, state.filter.minStyles)
+                                },
+                                value = state.filter.minStyles.toFloat(),
+                                onValueChange = { onMinStylesChange(it.roundToInt()) },
+                                valueRange = 1f..18f,
+                            )
+                            FilterSliderRow(
+                                label = stringResource(R.string.filter_thickness),
+                                valueLabel = if (state.filter.minThickness <= 0) {
+                                    stringResource(R.string.min_styles_any)
+                                } else {
+                                    stringResource(R.string.property_level_value, state.filter.minThickness)
+                                },
+                                value = state.filter.minThickness.toFloat(),
+                                onValueChange = { onMinThicknessChange(it.roundToInt()) },
+                                valueRange = 0f..10f,
+                                steps = 9,
+                            )
+                            FilterSliderRow(
+                                label = stringResource(R.string.filter_slant),
+                                valueLabel = if (state.filter.minSlant <= 0) {
+                                    stringResource(R.string.min_styles_any)
+                                } else {
+                                    stringResource(R.string.property_level_value, state.filter.minSlant)
+                                },
+                                value = state.filter.minSlant.toFloat(),
+                                onValueChange = { onMinSlantChange(it.roundToInt()) },
+                                valueRange = 0f..10f,
+                                steps = 9,
+                            )
+                            FilterSliderRow(
+                                label = stringResource(R.string.filter_width),
+                                valueLabel = if (state.filter.minWidth <= 0) {
+                                    stringResource(R.string.min_styles_any)
+                                } else {
+                                    stringResource(R.string.property_level_value, state.filter.minWidth)
+                                },
+                                value = state.filter.minWidth.toFloat(),
+                                onValueChange = { onMinWidthChange(it.roundToInt()) },
+                                valueRange = 0f..10f,
+                                steps = 9,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -460,28 +515,28 @@ private fun CollapsibleChipFlowRow(
 }
 
 @Composable
-private fun FilterSwitchRow(
+private fun QuickToggleChip(
     label: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit,
+    selected: Boolean,
+    onClick: () -> Unit,
 ) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(vertical = 2.dp),
-        horizontalArrangement = Arrangement.SpaceBetween,
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            text = label,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
-        )
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-        )
-    }
+    FilterChip(
+        selected = selected,
+        onClick = onClick,
+        label = { Text(label, style = MaterialTheme.typography.labelLarge) },
+        leadingIcon = if (selected) {
+            {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    modifier = Modifier.size(16.dp),
+                )
+            }
+        } else {
+            null
+        },
+        shape = CircleShape,
+    )
 }
 
 @Composable
