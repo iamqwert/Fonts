@@ -14,6 +14,7 @@ import dev.iamqwert.fonts.data.model.BagFontItem
 import dev.iamqwert.fonts.data.model.CompareLayoutMode
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.data.model.FontFilterState
+import dev.iamqwert.fonts.data.model.FontPreviewPreset
 import dev.iamqwert.fonts.data.model.FontSortOrder
 import dev.iamqwert.fonts.data.model.FontTagGroup
 import dev.iamqwert.fonts.data.model.FontViewMode
@@ -251,7 +252,14 @@ class FontsViewModel internal constructor(
             val savedPreview = preferencesStore.previewText.first()
             if (savedPreview.isNotEmpty()) {
                 filter.update { current ->
-                    if (current.previewText.isEmpty()) current.copy(previewText = savedPreview) else current
+                    if (current.previewText.isEmpty()) {
+                        current.copy(
+                            previewText = savedPreview,
+                            previewPreset = FontPreviewPreset.CUSTOM,
+                        )
+                    } else {
+                        current
+                    }
                 }
             }
         }
@@ -268,8 +276,19 @@ class FontsViewModel internal constructor(
         filter.update { it.copy(viewMode = mode) }
     }
 
+    fun setPreviewPreset(preset: FontPreviewPreset) {
+        filter.update { it.copy(previewPreset = preset) }
+    }
+
     fun setPreviewText(text: String) {
-        filter.update { it.copy(previewText = text) }
+        filter.update { current ->
+            val nextPreset = when {
+                text.isNotBlank() -> FontPreviewPreset.CUSTOM
+                current.previewPreset == FontPreviewPreset.CUSTOM -> FontPreviewPreset.SENTENCE
+                else -> current.previewPreset
+            }
+            current.copy(previewText = text, previewPreset = nextPreset)
+        }
         previewTextSaveJob?.cancel()
         previewTextSaveJob = viewModelScope.launch {
             delay(250)
@@ -279,6 +298,20 @@ class FontsViewModel internal constructor(
 
     fun setPreviewSize(sizeSp: Float) {
         filter.update { it.copy(previewSizeSp = sizeSp.coerceIn(14f, 64f)) }
+    }
+
+    fun resetPreviewSettings() {
+        filter.update {
+            it.copy(
+                previewText = "",
+                previewPreset = FontPreviewPreset.SENTENCE,
+                previewSizeSp = 28f,
+            )
+        }
+        previewTextSaveJob?.cancel()
+        previewTextSaveJob = viewModelScope.launch {
+            preferencesStore.setPreviewText("")
+        }
     }
 
     fun toggleCategory(category: String) {
@@ -327,6 +360,45 @@ class FontsViewModel internal constructor(
 
     fun setSubset(subset: String?) {
         filter.update { it.copy(selectedSubset = if (it.selectedSubset == subset) null else subset) }
+    }
+
+    fun filterByTag(tagPath: String) {
+        filter.update { current ->
+            FontFilterState(
+                selectedTags = setOf(tagPath),
+                sortOrder = current.sortOrder,
+                viewMode = current.viewMode,
+                previewPreset = current.previewPreset,
+                previewText = current.previewText,
+                previewSizeSp = current.previewSizeSp,
+            )
+        }
+    }
+
+    fun filterByDesigner(designer: String) {
+        filter.update { current ->
+            FontFilterState(
+                query = designer,
+                sortOrder = current.sortOrder,
+                viewMode = current.viewMode,
+                previewPreset = current.previewPreset,
+                previewText = current.previewText,
+                previewSizeSp = current.previewSizeSp,
+            )
+        }
+    }
+
+    fun filterBySubset(subset: String) {
+        filter.update { current ->
+            FontFilterState(
+                selectedSubset = subset,
+                sortOrder = current.sortOrder,
+                viewMode = current.viewMode,
+                previewPreset = current.previewPreset,
+                previewText = current.previewText,
+                previewSizeSp = current.previewSizeSp,
+            )
+        }
     }
 
     fun setVariableOnly(enabled: Boolean) {

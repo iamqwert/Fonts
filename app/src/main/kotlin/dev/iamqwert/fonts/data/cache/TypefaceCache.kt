@@ -222,6 +222,43 @@ class TypefaceCache(
         }
     }
 
+    suspend fun getStyleTypeface(
+        family: FontFamilyItem,
+        weight: Int = 400,
+        italic: Boolean = false,
+    ): Typeface? {
+        val styleSuffix = if (italic) "i" else "n"
+        val cacheKey = "style:${family.family}:$weight:$styleSuffix"
+        memoryFonts.get(cacheKey)?.let { return it }
+
+        return withContext(Dispatchers.IO) {
+            fontsDir.mkdirs()
+            val file = File(fontsDir, "style_${sanitize(family.family)}_${weight}_$styleSuffix.ttf")
+            if (file.exists() && file.length() > 1_000L) {
+                file.setLastModified(System.currentTimeMillis())
+                return@withContext buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+            }
+
+            fontMutexFor(cacheKey).withLock {
+                memoryFonts.get(cacheKey)?.let { return@withLock it }
+                if (file.exists() && file.length() > 1_000L) {
+                    file.setLastModified(System.currentTimeMillis())
+                    return@withLock buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+                }
+                fontDownloadSemaphore.withPermit {
+                    val url = api.resolveFontTtfUrl(
+                        family = family.family,
+                        weight = weight,
+                        italic = italic,
+                    ) ?: return@withPermit null
+                    if (!api.downloadToFile(url, file)) return@withPermit null
+                    trimFontDiskCacheIfNeeded()
+                    buildTypefaceFromFile(file)?.also { memoryFonts.put(cacheKey, it) }
+                }
+            }
+        }
+    }
+
     fun buildVariationTypeface(file: File, axes: Map<String, Float>): Typeface? {
         val settings = formatVariationSettings(axes)
 

@@ -243,4 +243,23 @@
     <string name="batch_select">Batch select</string>
     <string name="batch_select_hint">Tap icons to toggle bag</string>
     <string name="done">Done</string>
+    <string name="detail_styles">Styles</string>
+    <string name="detail_styles_count">%1$d styles</string>
+    <string name="detail_style_active">Active</string>
+    <string name="expand_all_count">Show all (%1$d)</string>
+    <string name="detail_glyphs">Glyphs</string>
+    <string name="detail_copy_glyph">Copy glyph</string>
+    <string name="glyph_cat_uppercase">Uppercase</string>
+    <string name="glyph_cat_lowercase">Lowercase</string>
+    <string name="glyph_cat_numerals">Numerals</string>
+    <string name="glyph_cat_punctuation">Punctuation</string>
+    <string name="glyph_cat_currency">Currency</string>
+    <string name="glyph_cat_accented">Accented</string>
+    <string name="detail_tags">Tags</string>
+    <string name="preview_preset_custom">Custom</string>
+    <string name="preview_preset_sentence">Sentence</string>
+    <string name="preview_preset_paragraph">Paragraph</string>
+    <string name="preview_preset_alphabet">Alphabet</string>
+    <string name="preview_preset_numerals">Numerals</string>
+    <string name="preview_paragraph_sample">Typography shapes how ideas feel before a single word is finished. Balanced spacing, clear rhythm, and legible proportions turn dense text into an effortless reading experience.</string>
 </resources>

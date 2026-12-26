@@ -33,6 +33,7 @@ class FontsViewModelTest {
             slant = 2,
             width = 6,
             tags = listOf("/Expressive/Business", "/Sans/Neo Grotesque"),
+            designers = listOf("Rasmus Andersson"),
             variants = listOf("400", "500", "700"),
             axes = listOf(FontAxis("wght", 100f, 900f, 400f)),
             defaultSort = 1,
@@ -55,6 +56,7 @@ class FontsViewModelTest {
         FontFamilyItem(
             family = "Noto Sans",
             category = "Sans Serif",
+            subsets = listOf("latin", "greek"),
             variants = listOf("400"),
             defaultSort = 3,
             popularity = 3,
@@ -202,6 +204,63 @@ class FontsViewModelTest {
         // Exact match is excluded from suggestions
         vm.setQuery("Roboto")
         assertFalse(vm.uiState.value.searchSuggestions.any { it.query.equals("Roboto", ignoreCase = true) })
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun quickFilters_resetOtherFiltersAndPreserveDisplayPreferences() = runTest {
+        val vm = createViewModel()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        vm.setSortOrder(FontSortOrder.POPULAR)
+        vm.setPreviewSize(40f)
+        vm.setVariableOnly(true)
+
+        vm.filterByTag("/Serif/Transitional")
+        assertEquals(listOf("Playfair Display"), vm.uiState.value.families.map { it.family })
+        assertEquals(FontSortOrder.POPULAR, vm.uiState.value.filter.sortOrder)
+        assertEquals(40f, vm.uiState.value.filter.previewSizeSp)
+        assertFalse(vm.uiState.value.filter.variableOnly)
+
+        vm.filterByDesigner("Rasmus Andersson")
+        assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
+        assertTrue(vm.uiState.value.filter.selectedTags.isEmpty())
+
+        vm.filterBySubset("greek")
+        assertEquals(listOf("Noto Sans"), vm.uiState.value.families.map { it.family })
+        assertEquals("", vm.uiState.value.filter.query)
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun previewPresetAndReset_updateStateAndPersistenceCleanly() = runTest {
+        val vm = createViewModel()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        assertEquals(dev.iamqwert.fonts.data.model.FontPreviewPreset.SENTENCE, vm.uiState.value.filter.previewPreset)
+
+        vm.setPreviewPreset(dev.iamqwert.fonts.data.model.FontPreviewPreset.NUMERALS)
+        assertEquals(dev.iamqwert.fonts.data.model.FontPreviewPreset.NUMERALS, vm.uiState.value.filter.previewPreset)
+
+        vm.setPreviewText("Hello Fonts")
+        assertEquals(dev.iamqwert.fonts.data.model.FontPreviewPreset.CUSTOM, vm.uiState.value.filter.previewPreset)
+        assertEquals("Hello Fonts", vm.uiState.value.filter.previewText)
+
+        vm.setPreviewSize(44f)
+        vm.resetPreviewSettings()
+        advanceUntilIdle()
+
+        assertEquals(dev.iamqwert.fonts.data.model.FontPreviewPreset.SENTENCE, vm.uiState.value.filter.previewPreset)
+        assertEquals("", vm.uiState.value.filter.previewText)
+        assertEquals(28f, vm.uiState.value.filter.previewSizeSp)
 
         collectJob.cancel()
     }

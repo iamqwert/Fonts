@@ -112,6 +112,9 @@ fun FontDetailScreen(
     modifier: Modifier = Modifier,
     isEmbeddedPane: Boolean = false,
     onOpenCompare: () -> Unit = {},
+    onFilterByTag: (String) -> Unit = {},
+    onFilterByDesigner: (String) -> Unit = {},
+    onFilterBySubset: (String) -> Unit = {},
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val family = remember(familyName, state.families) {
@@ -172,6 +175,7 @@ fun FontDetailScreen(
     var loadedFile by remember(family.family) { mutableStateOf<File?>(null) }
     var isLoadingFont by remember(family.family) { mutableStateOf(true) }
     var activeTypeface by remember(family.family) { mutableStateOf<Typeface?>(null) }
+    var selectedStaticVariant by remember(family.family) { mutableStateOf<FontStyleVariant?>(null) }
 
     LaunchedEffect(family.family) {
         isLoadingFont = true
@@ -181,7 +185,19 @@ fun FontDetailScreen(
     }
 
     val currentAxesMap = axisValues.toMap()
-    LaunchedEffect(loadedFile, currentAxesMap) {
+    LaunchedEffect(loadedFile, currentAxesMap, selectedStaticVariant) {
+        val overrideVariant = selectedStaticVariant
+        if (overrideVariant != null) {
+            val staticTf = viewModel.typefaceCache.getStyleTypeface(
+                family = family,
+                weight = overrideVariant.weight,
+                italic = overrideVariant.italic,
+            )
+            if (staticTf != null) {
+                activeTypeface = staticTf
+                return@LaunchedEffect
+            }
+        }
         val file = loadedFile ?: return@LaunchedEffect
         activeTypeface = viewModel.typefaceCache.buildVariationTypeface(file, currentAxesMap)
     }
@@ -393,7 +409,7 @@ fun FontDetailScreen(
             val isAxesModified = family.axes.any { axis ->
                 abs((axisValues[axis.tag] ?: axis.defaultValue) - axis.defaultValue) > 0.01f
             }
-            val isTesterModified = isTypographyModified || isAxesModified
+            val isTesterModified = isTypographyModified || isAxesModified || selectedStaticVariant != null
 
             // Interactive Specimen Tester (Typography + Variable Axes)
             Surface(
@@ -417,6 +433,7 @@ fun FontDetailScreen(
                                     specimenSizeSp = 38f
                                     specimenLineHeightMultiplier = 1.38f
                                     specimenLetterSpacingSp = 0f
+                                    selectedStaticVariant = null
                                     family.axes.forEach { axisValues[it.tag] = it.defaultValue }
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
@@ -517,7 +534,10 @@ fun FontDetailScreen(
                                 label = fontAxisDisplayName(axis.tag, reg?.displayName, isChinese),
                                 valueLabel = String.format(Locale.US, "%.0f", valNow),
                                 value = valNow,
-                                onValueChange = { axisValues[axis.tag] = it },
+                                onValueChange = {
+                                    selectedStaticVariant = null
+                                    axisValues[axis.tag] = it
+                                },
                                 valueRange = axis.min..axis.max,
                             )
                         }
@@ -538,6 +558,60 @@ fun FontDetailScreen(
                 onSendPairToCompare = { suggestion ->
                     viewModel.setCompareFamilies(listOf(family.family, suggestion.partnerFamily.family))
                     onOpenCompare()
+                },
+            )
+
+            val activeStyleVariant = remember(selectedStaticVariant, currentAxesMap, family.axes) {
+                selectedStaticVariant ?: run {
+                    val wght = currentAxesMap["wght"]?.roundToInt() ?: 400
+                    val italAxis = family.axes.firstOrNull { it.tag.equals("ital", ignoreCase = true) }
+                    val slntAxis = family.axes.firstOrNull { it.tag.equals("slnt", ignoreCase = true) }
+                    val isItalic = (italAxis != null && (currentAxesMap[italAxis.tag] ?: italAxis.defaultValue) >= 0.5f) ||
+                        (slntAxis != null && abs((currentAxesMap[slntAxis.tag] ?: slntAxis.defaultValue) - slntAxis.min) < 1f && slntAxis.min < 0f)
+                    FontStyleVariant(raw = if (isItalic) "${wght}i" else wght.toString(), weight = wght, italic = isItalic)
+                }
+            }
+
+            // Specimen Styles Waterfall
+            FontStylesWaterfallCard(
+                family = family,
+                sampleText = specimenText.ifBlank { defaultPreview },
+                loadedFile = loadedFile,
+                baseAxes = currentAxesMap,
+                selectedVariant = activeStyleVariant,
+                typefaceCache = viewModel.typefaceCache,
+                isChinese = isChinese,
+                onSelectVariant = { variant ->
+                    val wghtAxis = family.weightAxis()
+                    val italAxis = family.axes.firstOrNull { it.tag.equals("ital", ignoreCase = true) }
+                    val slntAxis = family.axes.firstOrNull { it.tag.equals("slnt", ignoreCase = true) }
+                    val canUseVariable = family.isVariable && wghtAxis != null && (!variant.italic || italAxis != null || slntAxis != null)
+                    if (canUseVariable) {
+                        selectedStaticVariant = null
+                        axisValues[wghtAxis.tag] = variant.weight.toFloat().coerceIn(wghtAxis.min, wghtAxis.max)
+                        if (variant.italic) {
+                            if (italAxis != null) {
+                                axisValues[italAxis.tag] = italAxis.max
+                            } else if (slntAxis != null) {
+                                axisValues[slntAxis.tag] = slntAxis.min
+                            }
+                        } else {
+                            if (italAxis != null) axisValues[italAxis.tag] = italAxis.min
+                            if (slntAxis != null) axisValues[slntAxis.tag] = slntAxis.defaultValue
+                        }
+                    } else {
+                        selectedStaticVariant = variant
+                    }
+                },
+            )
+
+            // Specimen Glyphs Browser
+            FontGlyphsCard(
+                activeTypeface = activeTypeface,
+                composedFamily = composedFamily,
+                onCopyGlyph = { glyph ->
+                    FileExporter.copyText(context, family.family, glyph)
+                    onShowMessage(copiedMsg)
                 },
             )
 
@@ -565,9 +639,6 @@ fun FontDetailScreen(
                             )
                         }
                     }
-                    if (family.designers.isNotEmpty()) {
-                        MetaRow(stringResource(R.string.designers), family.designers.joinToString(", "))
-                    }
                     MetaRow(
                         stringResource(R.string.license),
                         if (family.isOpenSource) {
@@ -577,6 +648,43 @@ fun FontDetailScreen(
                         },
                     )
                     MetaRow(stringResource(R.string.weights), family.weights.joinToString(", "))
+                    if (family.designers.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.designers),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            family.designers.forEach { designer ->
+                                SuggestionChip(
+                                    onClick = { onFilterByDesigner(designer) },
+                                    label = { Text(designer, style = MaterialTheme.typography.labelSmall) },
+                                    shape = CircleShape,
+                                )
+                            }
+                        }
+                    }
+                    if (family.tags.isNotEmpty()) {
+                        Text(
+                            stringResource(R.string.detail_tags),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            family.tags.forEach { tagPath ->
+                                SuggestionChip(
+                                    onClick = { onFilterByTag(tagPath) },
+                                    label = {
+                                        Text(
+                                            text = fontSemanticTagLabel(tagPath, isChinese),
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    },
+                                    shape = CircleShape,
+                                )
+                            }
+                        }
+                    }
                     if (family.subsets.isNotEmpty()) {
                         Text(
                             stringResource(R.string.subsets),
@@ -586,8 +694,13 @@ fun FontDetailScreen(
                         FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                             family.subsets.forEach { sub ->
                                 SuggestionChip(
-                                    onClick = {},
-                                    label = { Text(sub, style = MaterialTheme.typography.labelSmall) },
+                                    onClick = { onFilterBySubset(sub) },
+                                    label = {
+                                        Text(
+                                            text = subsetDisplayName(sub, isChinese),
+                                            style = MaterialTheme.typography.labelSmall,
+                                        )
+                                    },
                                     shape = CircleShape,
                                 )
                             }

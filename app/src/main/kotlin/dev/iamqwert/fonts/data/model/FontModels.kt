@@ -111,6 +111,14 @@ enum class FontViewMode {
     PREVIEW,
 }
 
+enum class FontPreviewPreset {
+    CUSTOM,
+    SENTENCE,
+    PARAGRAPH,
+    ALPHABET,
+    NUMERALS,
+}
+
 @Immutable
 data class FontFilterState(
     val query: String = "",
@@ -129,6 +137,7 @@ data class FontFilterState(
     val minWidth: Int = 0,
     val sortOrder: FontSortOrder = FontSortOrder.TRENDING,
     val viewMode: FontViewMode = FontViewMode.PREVIEW,
+    val previewPreset: FontPreviewPreset = FontPreviewPreset.SENTENCE,
     val previewText: String = "",
     val previewSizeSp: Float = 28f,
 ) {

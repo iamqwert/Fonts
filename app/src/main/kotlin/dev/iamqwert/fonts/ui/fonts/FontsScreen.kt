@@ -44,6 +44,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalIconButton
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.InputChip
@@ -79,13 +80,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.model.FontFamilyItem
+import dev.iamqwert.fonts.data.model.FontPreviewPreset
 import dev.iamqwert.fonts.data.model.FontSortOrder
 import dev.iamqwert.fonts.data.model.FontViewMode
 import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
+import kotlin.math.abs
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -108,9 +112,16 @@ fun FontsScreen(
     val context = LocalContext.current
     val navBarBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomClearance = if (isWideScreen) navBarBottom + 24.dp else navBarBottom + 96.dp
+    val isChinese = rememberIsChinese()
     val defaultPreview = stringResource(R.string.default_font_preview)
-    val sampleText = state.filter.previewText.ifBlank { defaultPreview }
-    val useMenuSubset = state.filter.previewText.isBlank()
+    val paragraphPreview = stringResource(R.string.preview_paragraph_sample)
+    val sampleText = resolveFontPreviewText(
+        preset = state.filter.previewPreset,
+        customText = state.filter.previewText,
+        sentenceSample = defaultPreview,
+        paragraphSample = paragraphPreview,
+    )
+    val useMenuSubset = state.filter.previewPreset == FontPreviewPreset.SENTENCE && state.filter.previewText.isBlank()
     val compareSet = remember(state.compare.familyNames) { state.compare.familyNames.toSet() }
 
     val onToggleCompare: (String) -> Unit = { familyName ->
@@ -265,6 +276,30 @@ fun FontsScreen(
                 }
             }
 
+            // Active filter chips bar for quick one-tap removal
+            if (activeFilterCount > 0) {
+                item(span = { GridItemSpan(maxLineSpan) }, key = "active_filters") {
+                    ActiveFilterChipsBar(
+                        state = state,
+                        isChinese = isChinese,
+                        onRemoveCategory = viewModel::toggleCategory,
+                        onRemoveStroke = viewModel::toggleStroke,
+                        onRemoveTag = viewModel::toggleTag,
+                        onRemoveAxis = viewModel::toggleAxis,
+                        onClearSubset = { viewModel.setSubset(null) },
+                        onClearVariable = { viewModel.setVariableOnly(false) },
+                        onClearColor = { viewModel.setColorOnly(false) },
+                        onClearItalic = { viewModel.setHasItalicOnly(false) },
+                        onClearNoto = { viewModel.setNotoOnly(false) },
+                        onClearMinStyles = { viewModel.setMinStyles(1) },
+                        onClearMinThickness = { viewModel.setMinThickness(0) },
+                        onClearMinSlant = { viewModel.setMinSlant(0) },
+                        onClearMinWidth = { viewModel.setMinWidth(0) },
+                        onClearAll = viewModel::clearFilters,
+                    )
+                }
+            }
+
             // Active compare selection tray
             if (state.compare.familyNames.isNotEmpty()) {
                 item(span = { GridItemSpan(maxLineSpan) }, key = "compare_tray") {
@@ -383,6 +418,25 @@ fun FontsScreen(
                             }
                         }
                         Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            FontPreviewPreset.entries.forEach { preset ->
+                                FilterChip(
+                                    selected = state.filter.previewPreset == preset,
+                                    onClick = { viewModel.setPreviewPreset(preset) },
+                                    label = { Text(previewPresetLabel(preset), style = MaterialTheme.typography.labelMedium) },
+                                    shape = CircleShape,
+                                )
+                            }
+                        }
+                        val isPreviewModified = state.filter.previewPreset != FontPreviewPreset.SENTENCE ||
+                            state.filter.previewText.isNotBlank() ||
+                            abs(state.filter.previewSizeSp - 28f) > 0.5f
+                        Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                         ) {
@@ -397,6 +451,14 @@ fun FontsScreen(
                                 valueRange = 16f..54f,
                                 modifier = Modifier.weight(1f),
                             )
+                            if (isPreviewModified) {
+                                TextButton(
+                                    onClick = viewModel::resetPreviewSettings,
+                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                ) {
+                                    Text(stringResource(R.string.reset))
+                                }
+                            }
                         }
                     }
                 }
@@ -480,6 +542,7 @@ fun FontsScreen(
                             family = family,
                             sampleText = sampleText,
                             previewSizeSp = state.filter.previewSizeSp,
+                            maxLines = if (state.filter.previewPreset == FontPreviewPreset.PARAGRAPH) 5 else 3,
                             useMenuSubset = useMenuSubset,
                             inBag = inBag,
                             inCompare = inCompare,
@@ -523,6 +586,7 @@ private fun FontPreviewCard(
     family: FontFamilyItem,
     sampleText: String,
     previewSizeSp: Float,
+    maxLines: Int,
     useMenuSubset: Boolean,
     inBag: Boolean,
     inCompare: Boolean,
@@ -624,7 +688,7 @@ private fun FontPreviewCard(
                 typefaceCache = typefaceCache,
                 fontSize = previewSizeSp.sp,
                 color = MaterialTheme.colorScheme.onSurface,
-                maxLines = 3,
+                maxLines = maxLines,
                 useMenuSubset = useMenuSubset,
                 modifier = Modifier
                     .fillMaxWidth()
@@ -773,4 +837,169 @@ private fun FontListRow(
             }
         }
     }
+}
+
+internal fun resolveFontPreviewText(
+    preset: FontPreviewPreset,
+    customText: String,
+    sentenceSample: String,
+    paragraphSample: String,
+): String = when (preset) {
+    FontPreviewPreset.CUSTOM -> customText.ifBlank { sentenceSample }
+    FontPreviewPreset.SENTENCE -> sentenceSample
+    FontPreviewPreset.PARAGRAPH -> paragraphSample
+    FontPreviewPreset.ALPHABET -> "ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz"
+    FontPreviewPreset.NUMERALS -> "0123456789 12,345.67 € £ ¥ $ % ± × ÷"
+}
+
+@Composable
+private fun previewPresetLabel(preset: FontPreviewPreset): String = when (preset) {
+    FontPreviewPreset.CUSTOM -> stringResource(R.string.preview_preset_custom)
+    FontPreviewPreset.SENTENCE -> stringResource(R.string.preview_preset_sentence)
+    FontPreviewPreset.PARAGRAPH -> stringResource(R.string.preview_preset_paragraph)
+    FontPreviewPreset.ALPHABET -> stringResource(R.string.preview_preset_alphabet)
+    FontPreviewPreset.NUMERALS -> stringResource(R.string.preview_preset_numerals)
+}
+
+@Composable
+private fun ActiveFilterChipsBar(
+    state: FontsUiState,
+    isChinese: Boolean,
+    onRemoveCategory: (String) -> Unit,
+    onRemoveStroke: (String) -> Unit,
+    onRemoveTag: (String) -> Unit,
+    onRemoveAxis: (String) -> Unit,
+    onClearSubset: () -> Unit,
+    onClearVariable: () -> Unit,
+    onClearColor: () -> Unit,
+    onClearItalic: () -> Unit,
+    onClearNoto: () -> Unit,
+    onClearMinStyles: () -> Unit,
+    onClearMinThickness: () -> Unit,
+    onClearMinSlant: () -> Unit,
+    onClearMinWidth: () -> Unit,
+    onClearAll: () -> Unit,
+) {
+    val filter = state.filter
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        filter.selectedCategories.forEach { category ->
+            ActiveFilterChip(
+                label = fontCategoryLabel(category, isChinese),
+                onRemove = { onRemoveCategory(category) },
+            )
+        }
+        filter.selectedStrokes.forEach { stroke ->
+            ActiveFilterChip(
+                label = fontStrokeLabel(stroke, isChinese),
+                onRemove = { onRemoveStroke(stroke) },
+            )
+        }
+        filter.selectedTags.forEach { tagPath ->
+            ActiveFilterChip(
+                label = fontSemanticTagLabel(tagPath, isChinese),
+                onRemove = { onRemoveTag(tagPath) },
+            )
+        }
+        filter.selectedAxes.forEach { axisTag ->
+            ActiveFilterChip(
+                label = fontAxisDisplayName(axisTag, state.axisRegistry[axisTag]?.displayName, isChinese),
+                onRemove = { onRemoveAxis(axisTag) },
+            )
+        }
+        filter.selectedSubset?.let { subset ->
+            ActiveFilterChip(
+                label = subsetDisplayName(subset, isChinese),
+                onRemove = onClearSubset,
+            )
+        }
+        if (filter.variableOnly) {
+            ActiveFilterChip(
+                label = stringResource(R.string.variable_only),
+                onRemove = onClearVariable,
+            )
+        }
+        if (filter.colorOnly) {
+            ActiveFilterChip(
+                label = stringResource(R.string.color_only),
+                onRemove = onClearColor,
+            )
+        }
+        if (filter.hasItalicOnly) {
+            ActiveFilterChip(
+                label = stringResource(R.string.italic_only),
+                onRemove = onClearItalic,
+            )
+        }
+        if (filter.notoOnly) {
+            ActiveFilterChip(
+                label = "Noto",
+                onRemove = onClearNoto,
+            )
+        }
+        if (filter.minStyles > 1) {
+            ActiveFilterChip(
+                label = stringResource(R.string.min_styles_value, filter.minStyles),
+                onRemove = onClearMinStyles,
+            )
+        }
+        if (filter.minThickness > 0) {
+            ActiveFilterChip(
+                label = "${stringResource(R.string.filter_thickness)} ≥ ${filter.minThickness}",
+                onRemove = onClearMinThickness,
+            )
+        }
+        if (filter.minSlant > 0) {
+            ActiveFilterChip(
+                label = "${stringResource(R.string.filter_slant)} ≥ ${filter.minSlant}",
+                onRemove = onClearMinSlant,
+            )
+        }
+        if (filter.minWidth > 0) {
+            ActiveFilterChip(
+                label = "${stringResource(R.string.filter_width)} ≥ ${filter.minWidth}",
+                onRemove = onClearMinWidth,
+            )
+        }
+        if (filter.activeFilterCount >= 2) {
+            TextButton(
+                onClick = onClearAll,
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+            ) {
+                Text(stringResource(R.string.clear_filters))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ActiveFilterChip(
+    label: String,
+    onRemove: () -> Unit,
+) {
+    InputChip(
+        selected = true,
+        onClick = onRemove,
+        label = {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        trailingIcon = {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = stringResource(R.string.close),
+                modifier = Modifier.size(16.dp),
+            )
+        },
+        shape = CircleShape,
+    )
 }

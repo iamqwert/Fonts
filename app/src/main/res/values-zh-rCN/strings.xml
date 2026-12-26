@@ -243,4 +243,23 @@
     <string name="batch_select">批量选择</string>
     <string name="batch_select_hint">点击图标直接加入或移出购物袋</string>
     <string name="done">完成</string>
+    <string name="detail_styles">样式表</string>
+    <string name="detail_styles_count">%1$d 种样式</string>
+    <string name="detail_style_active">当前预览</string>
+    <string name="expand_all_count">展开全部 (%1$d)</string>
+    <string name="detail_glyphs">字符集</string>
+    <string name="detail_copy_glyph">复制字符</string>
+    <string name="glyph_cat_uppercase">大写字母</string>
+    <string name="glyph_cat_lowercase">小写字母</string>
+    <string name="glyph_cat_numerals">数字</string>
+    <string name="glyph_cat_punctuation">标点与符号</string>
+    <string name="glyph_cat_currency">货币</string>
+    <string name="glyph_cat_accented">扩展拉丁</string>
+    <string name="detail_tags">语义标签</string>
+    <string name="preview_preset_custom">自定义</string>
+    <string name="preview_preset_sentence">句子</string>
+    <string name="preview_preset_paragraph">段落</string>
+    <string name="preview_preset_alphabet">字母表</string>
+    <string name="preview_preset_numerals">数字</string>
+    <string name="preview_paragraph_sample">好的排版在读完第一个句子前就已定下基调。均衡的字距、舒适的行高与清晰的字形比例，能让长文阅读变得自然流畅。</string>
 </resources>

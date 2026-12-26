@@ -324,6 +324,9 @@ fun MainNavigation(
                                                     onShowMessage = showMessage,
                                                     isEmbeddedPane = true,
                                                     onOpenCompare = { backStack.add(FontCompareRoute) },
+                                                    onFilterByTag = fontsViewModel::filterByTag,
+                                                    onFilterByDesigner = fontsViewModel::filterByDesigner,
+                                                    onFilterBySubset = fontsViewModel::filterBySubset,
                                                     modifier = Modifier.width(detailPaneWidth).fillMaxHeight(),
                                                 )
                                             }
@@ -429,6 +432,21 @@ fun MainNavigation(
                             onBack = { backStack.removeLastOrNull() },
                             onShowMessage = showMessage,
                             onOpenCompare = { backStack.add(FontCompareRoute) },
+                            onFilterByTag = { tag ->
+                                fontsViewModel.filterByTag(tag)
+                                selectedTab = MainTab.FONTS
+                                while (backStack.size > 1) backStack.removeLastOrNull()
+                            },
+                            onFilterByDesigner = { designer ->
+                                fontsViewModel.filterByDesigner(designer)
+                                selectedTab = MainTab.FONTS
+                                while (backStack.size > 1) backStack.removeLastOrNull()
+                            },
+                            onFilterBySubset = { subset ->
+                                fontsViewModel.filterBySubset(subset)
+                                selectedTab = MainTab.FONTS
+                                while (backStack.size > 1) backStack.removeLastOrNull()
+                            },
                         )
                     }
                 }
