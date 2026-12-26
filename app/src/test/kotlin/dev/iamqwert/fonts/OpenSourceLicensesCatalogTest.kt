@@ -23,4 +23,14 @@ class OpenSourceLicensesCatalogTest {
             assertFalse("SummaryZh should not end with period for ${dep.id}", dep.summaryZh.endsWith("。"))
         }
     }
+
+    @Test
+    fun dependencies_areSortedAlphabeticallyByName() {
+        val names = OpenSourceLicensesCatalog.dependencies.map { it.name }
+        val expected = names.sortedWith(String.CASE_INSENSITIVE_ORDER)
+        assertTrue(
+            "Expected alphabetical order $expected, got $names",
+            names == expected,
+        )
+    }
 }

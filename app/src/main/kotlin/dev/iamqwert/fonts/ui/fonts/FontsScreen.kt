@@ -99,6 +99,7 @@ import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -950,7 +951,7 @@ private fun FontFiltersSheet(
                 }
             }
 
-            val isChinese = Locale.getDefault().language.equals("zh", ignoreCase = true)
+            val isChinese = rememberIsChinese()
 
             // Classification (Category)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1085,7 +1086,7 @@ private fun FilterTile(
     }
 }
 
-private fun fontCategoryLabel(category: String, isChinese: Boolean): String {
+internal fun fontCategoryLabel(category: String, isChinese: Boolean): String {
     if (!isChinese) return category
     return when (category.trim().lowercase(Locale.US)) {
         "sans serif" -> "无衬线"
@@ -1097,7 +1098,7 @@ private fun fontCategoryLabel(category: String, isChinese: Boolean): String {
     }
 }
 
-private fun fontStrokeLabel(stroke: String, isChinese: Boolean): String {
+internal fun fontStrokeLabel(stroke: String, isChinese: Boolean): String {
     if (!isChinese) return stroke
     return when (stroke.trim().lowercase(Locale.US)) {
         "sans serif" -> "无衬线笔画"
@@ -1107,7 +1108,7 @@ private fun fontStrokeLabel(stroke: String, isChinese: Boolean): String {
     }
 }
 
-private fun subsetDisplayName(subset: String, isChinese: Boolean): String {
+internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
     if (isChinese) {
         return when (subset) {
             "latin" -> "拉丁文"

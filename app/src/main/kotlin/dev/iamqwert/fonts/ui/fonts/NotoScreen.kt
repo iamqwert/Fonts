@@ -68,8 +68,8 @@ import dev.iamqwert.fonts.data.local.NotoStyleFilter
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
-import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -80,7 +80,7 @@ fun NotoScreen(
     modifier: Modifier = Modifier,
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
+    val isChinese = rememberIsChinese()
     val queryState = rememberTextFieldState()
     val query = queryState.text.toString()
     var selectedScriptId by rememberSaveable { mutableStateOf<String?>(null) }

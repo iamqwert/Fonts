@@ -75,7 +75,7 @@ import dev.iamqwert.fonts.data.local.KnowledgeArticle
 import dev.iamqwert.fonts.data.local.KnowledgeCatalog
 import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
-import java.util.Locale
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -90,7 +90,7 @@ fun KnowledgeScreen(
     modifier: Modifier = Modifier,
     onOpenAbout: () -> Unit = {},
 ) {
-    val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
+    val isChinese = rememberIsChinese()
     var query by rememberSaveable { mutableStateOf("") }
     var activeSection by rememberSaveable { mutableIntStateOf(0) } // 0 = Guides, 1 = Glossary, 2 = FAQ
     var selectedArticleId by rememberSaveable { mutableStateOf<String?>(null) }

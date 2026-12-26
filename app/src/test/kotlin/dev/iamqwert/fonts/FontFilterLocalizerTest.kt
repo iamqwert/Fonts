@@ -1,0 +1,54 @@
+package dev.iamqwert.fonts
+
+import dev.iamqwert.fonts.ui.fonts.fontCategoryLabel
+import dev.iamqwert.fonts.ui.fonts.fontStrokeLabel
+import dev.iamqwert.fonts.ui.fonts.subsetDisplayName
+import org.junit.Assert.assertEquals
+import org.junit.Test
+
+class FontFilterLocalizerTest {
+    @Test
+    fun subsetDisplayName_localizesAllFifteenWritingSystemsInChineseAndEnglish() {
+        val expected = listOf(
+            Triple("latin", "拉丁文", "Latin"),
+            Triple("latin-ext", "拉丁文扩展", "Latin Extended"),
+            Triple("chinese-simplified", "简体中文", "Simplified Chinese"),
+            Triple("chinese-traditional", "繁体中文", "Traditional Chinese"),
+            Triple("japanese", "日文", "Japanese"),
+            Triple("korean", "韩文", "Korean"),
+            Triple("cyrillic", "西里尔文", "Cyrillic"),
+            Triple("greek", "希腊文", "Greek"),
+            Triple("arabic", "阿拉伯文", "Arabic"),
+            Triple("hebrew", "希伯来文", "Hebrew"),
+            Triple("devanagari", "天城文", "Devanagari"),
+            Triple("thai", "泰文", "Thai"),
+            Triple("vietnamese", "越南文", "Vietnamese"),
+            Triple("bengali", "孟加拉文", "Bengali"),
+            Triple("tamil", "泰米尔文", "Tamil"),
+        )
+
+        expected.forEach { (key, zh, en) ->
+            assertEquals("zh mismatch for $key", zh, subsetDisplayName(key, isChinese = true))
+            assertEquals("en mismatch for $key", en, subsetDisplayName(key, isChinese = false))
+        }
+
+        // Unknown subset falls back cleanly to title-cased spacing
+        assertEquals("Custom script", subsetDisplayName("custom-script", isChinese = true))
+        assertEquals("Custom script", subsetDisplayName("custom-script", isChinese = false))
+    }
+
+    @Test
+    fun fontCategoryAndStrokeLabels_localizeInChineseAndPreserveEnglish() {
+        assertEquals("无衬线", fontCategoryLabel("Sans Serif", isChinese = true))
+        assertEquals("衬线", fontCategoryLabel("Serif", isChinese = true))
+        assertEquals("展示", fontCategoryLabel("Display", isChinese = true))
+        assertEquals("手写", fontCategoryLabel("Handwriting", isChinese = true))
+        assertEquals("等宽", fontCategoryLabel("Monospace", isChinese = true))
+        assertEquals("Sans Serif", fontCategoryLabel("Sans Serif", isChinese = false))
+
+        assertEquals("无衬线笔画", fontStrokeLabel("Sans Serif", isChinese = true))
+        assertEquals("衬线笔画", fontStrokeLabel("Serif", isChinese = true))
+        assertEquals("粗衬线", fontStrokeLabel("Slab Serif", isChinese = true))
+        assertEquals("Slab Serif", fontStrokeLabel("Slab Serif", isChinese = false))
+    }
+}

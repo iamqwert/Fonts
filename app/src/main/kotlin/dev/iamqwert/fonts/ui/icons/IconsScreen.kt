@@ -89,7 +89,7 @@ import androidx.compose.ui.window.PopupProperties
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.cache.SymbolFontStatus
 import dev.iamqwert.fonts.data.local.IconCategoryLocalizer
-import java.util.Locale
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import dev.iamqwert.fonts.data.model.IconSet
 import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconViewMode
@@ -117,7 +117,7 @@ fun IconsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
-    val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
+    val isChinese = rememberIsChinese()
     val navBarBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomClearance = if (isWideScreen) navBarBottom + 24.dp else navBarBottom + 96.dp
     var isBatchSelectMode by remember { mutableStateOf(false) }

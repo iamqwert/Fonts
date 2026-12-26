@@ -63,7 +63,7 @@ import dev.iamqwert.fonts.ui.components.SymbolGlyph
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import java.text.SimpleDateFormat
 import java.util.Date
-import java.util.Locale
+import dev.iamqwert.fonts.ui.components.rememberCurrentLocale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -77,7 +77,8 @@ fun LibraryScreen(
     val state by viewModel.state.collectAsStateWithLifecycle()
     var activeTab by rememberSaveable { mutableIntStateOf(0) } // 0 = Favorites, 1 = History
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
-    val timeFormatter = remember { SimpleDateFormat("MM-dd HH:mm", Locale.getDefault()) }
+    val currentLocale = rememberCurrentLocale()
+    val timeFormatter = remember(currentLocale) { SimpleDateFormat("MM-dd HH:mm", currentLocale) }
 
     val canClear = if (activeTab == 0) state.totalFavorites > 0 else state.history.isNotEmpty()
 

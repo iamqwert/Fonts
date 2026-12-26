@@ -68,7 +68,7 @@ import dev.iamqwert.fonts.data.local.LicenseFullText
 import dev.iamqwert.fonts.data.local.OpenSourceDependency
 import dev.iamqwert.fonts.data.local.OpenSourceLicensesCatalog
 import dev.iamqwert.fonts.export.FileExporter
-import java.util.Locale
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -79,7 +79,7 @@ fun LicensesScreen(
 ) {
     val context = LocalContext.current
     val uriHandler = LocalUriHandler.current
-    val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
+    val isChinese = rememberIsChinese()
     var activeLicenseSpdx by rememberSaveable { mutableStateOf<String?>(null) }
     val activeLicense: LicenseFullText? = remember(activeLicenseSpdx) {
         activeLicenseSpdx?.let(OpenSourceLicensesCatalog::licenseBySpdx)
