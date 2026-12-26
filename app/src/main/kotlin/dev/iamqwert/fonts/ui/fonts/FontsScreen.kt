@@ -1,5 +1,14 @@
 package dev.iamqwert.fonts.ui.fonts
 
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -27,6 +36,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material.icons.Icons
@@ -34,9 +44,11 @@ import androidx.compose.material.icons.automirrored.rounded.CompareArrows
 import androidx.compose.material.icons.rounded.BookmarkAdd
 import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material.icons.rounded.FilterList
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.Image
+import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.Badge
@@ -63,11 +75,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -366,33 +380,63 @@ fun FontsScreen(
                 }
             }
 
-            // Custom preview text + size slider
+            // Compact collapsible preview bar (single-row text input + expandable presets & size slider)
             item(span = { GridItemSpan(maxLineSpan) }, key = "preview_bar") {
+                var isPreviewExpanded by rememberSaveable { mutableStateOf(false) }
+                var isPreviewFocused by remember { mutableStateOf(false) }
+                ClearFocusOnImeDismissEffect(isFocused = isPreviewFocused)
+                val isPreviewModified = state.filter.previewPreset != FontPreviewPreset.SENTENCE ||
+                    state.filter.previewText.isNotBlank() ||
+                    abs(state.filter.previewSizeSp - 28f) > 0.5f
+                val toggleContainerColor by animateColorAsState(
+                    targetValue = if (isPreviewExpanded || isPreviewModified) {
+                        MaterialTheme.colorScheme.secondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.surfaceContainerHigh
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "previewToggleBg",
+                )
+                val toggleContentColor by animateColorAsState(
+                    targetValue = if (isPreviewExpanded || isPreviewModified) {
+                        MaterialTheme.colorScheme.onSecondaryContainer
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "previewToggleFg",
+                )
+                val chevronRotation by animateFloatAsState(
+                    targetValue = if (isPreviewExpanded) 180f else 0f,
+                    animationSpec = spring(
+                        dampingRatio = Spring.DampingRatioMediumBouncy,
+                        stiffness = Spring.StiffnessMediumLow,
+                    ),
+                    label = "previewChevronRotation",
+                )
+
                 Surface(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(22.dp),
                     color = MaterialTheme.colorScheme.surfaceContainerLow,
+                    border = if (isPreviewFocused) {
+                        BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                    } else {
+                        null
+                    },
                 ) {
-                    Column(
-                        modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
-                        verticalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        var isPreviewFocused by remember { mutableStateOf(false) }
-                        ClearFocusOnImeDismissEffect(isFocused = isPreviewFocused)
-                        Surface(
-                            modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(16.dp),
-                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                            border = if (isPreviewFocused) {
-                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
-                            } else {
-                                null
-                            },
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 16.dp, end = 8.dp, top = 6.dp, bottom = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             Box(
                                 modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                    .weight(1f)
+                                    .padding(vertical = 6.dp),
                                 contentAlignment = Alignment.CenterStart,
                             ) {
                                 if (previewTextState.text.isEmpty()) {
@@ -416,47 +460,107 @@ fun FontsScreen(
                                         .onFocusChanged { isPreviewFocused = it.isFocused },
                                 )
                             }
-                        }
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            FontPreviewPreset.entries.forEach { preset ->
-                                FilterChip(
-                                    selected = state.filter.previewPreset == preset,
-                                    onClick = { viewModel.setPreviewPreset(preset) },
-                                    label = { Text(previewPresetLabel(preset), style = MaterialTheme.typography.labelMedium) },
-                                    shape = CircleShape,
-                                )
+                            if (previewTextState.text.isNotEmpty()) {
+                                IconButton(
+                                    onClick = { previewTextState.clearText() },
+                                    modifier = Modifier.size(32.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Close,
+                                        contentDescription = stringResource(R.string.close),
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(16.dp),
+                                    )
+                                }
+                            }
+                            Surface(
+                                onClick = { isPreviewExpanded = !isPreviewExpanded },
+                                shape = CircleShape,
+                                color = toggleContainerColor,
+                                contentColor = toggleContentColor,
+                            ) {
+                                Row(
+                                    modifier = Modifier.padding(start = 10.dp, end = 6.dp, top = 6.dp, bottom = 6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                ) {
+                                    Text(
+                                        text = "${state.filter.previewSizeSp.roundToInt()}sp",
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    Icon(
+                                        imageVector = Icons.Rounded.ExpandMore,
+                                        contentDescription = stringResource(R.string.preview_text),
+                                        modifier = Modifier
+                                            .size(18.dp)
+                                            .rotate(chevronRotation),
+                                    )
+                                }
                             }
                         }
-                        val isPreviewModified = state.filter.previewPreset != FontPreviewPreset.SENTENCE ||
-                            state.filter.previewText.isNotBlank() ||
-                            abs(state.filter.previewSizeSp - 28f) > 0.5f
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        AnimatedVisibility(
+                            visible = isPreviewExpanded,
+                            enter = expandVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMediumLow,
+                                ),
+                                expandFrom = Alignment.Top,
+                            ) + fadeIn(animationSpec = spring(stiffness = Spring.StiffnessMediumLow)),
+                            exit = shrinkVertically(
+                                animationSpec = spring(
+                                    dampingRatio = Spring.DampingRatioNoBouncy,
+                                    stiffness = Spring.StiffnessMedium,
+                                ),
+                                shrinkTowards = Alignment.Top,
+                            ) + fadeOut(animationSpec = spring(stiffness = Spring.StiffnessMedium)),
                         ) {
-                            Text(
-                                text = "${state.filter.previewSizeSp.roundToInt()}sp",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                            ExpressiveSlider(
-                                value = state.filter.previewSizeSp,
-                                onValueChange = viewModel::setPreviewSize,
-                                valueRange = 16f..54f,
-                                modifier = Modifier.weight(1f),
-                            )
-                            if (isPreviewModified) {
-                                TextButton(
-                                    onClick = viewModel::resetPreviewSettings,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 14.dp, bottom = 10.dp),
+                                verticalArrangement = Arrangement.spacedBy(4.dp),
+                            ) {
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .horizontalScroll(rememberScrollState()),
+                                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                    verticalAlignment = Alignment.CenterVertically,
                                 ) {
-                                    Text(stringResource(R.string.reset))
+                                    FontPreviewPreset.entries.forEach { preset ->
+                                        FilterChip(
+                                            selected = state.filter.previewPreset == preset,
+                                            onClick = { viewModel.setPreviewPreset(preset) },
+                                            label = { Text(previewPresetLabel(preset), style = MaterialTheme.typography.labelMedium) },
+                                            shape = CircleShape,
+                                        )
+                                    }
+                                }
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.TextFields,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                    ExpressiveSlider(
+                                        value = state.filter.previewSizeSp,
+                                        onValueChange = viewModel::setPreviewSize,
+                                        valueRange = 16f..54f,
+                                        modifier = Modifier.weight(1f),
+                                    )
+                                    if (isPreviewModified) {
+                                        TextButton(
+                                            onClick = viewModel::resetPreviewSettings,
+                                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                                        ) {
+                                            Text(stringResource(R.string.reset))
+                                        }
+                                    }
                                 }
                             }
                         }
