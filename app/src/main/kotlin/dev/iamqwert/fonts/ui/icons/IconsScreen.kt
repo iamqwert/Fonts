@@ -279,7 +279,7 @@ fun IconsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        // Left: Grouped Icon Set + Style selector + live count
+                        // Left: Grouped Icon Set + Style selector
                         Row(
                             modifier = Modifier.weight(1f, fill = false),
                             verticalAlignment = Alignment.CenterVertically,
@@ -405,12 +405,6 @@ fun IconsScreen(
                                     }
                                 }
                             }
-
-                            Text(
-                                text = state.icons.size.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
 
                             if (state.isUsingBaseline) {
                                 UtilityIconTile(

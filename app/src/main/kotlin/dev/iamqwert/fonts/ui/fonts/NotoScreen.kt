@@ -19,6 +19,9 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.Close
@@ -78,7 +81,8 @@ fun NotoScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
-    var query by rememberSaveable { mutableStateOf("") }
+    val queryState = rememberTextFieldState()
+    val query = queryState.text.toString()
     var selectedScriptId by rememberSaveable { mutableStateOf<String?>(null) }
     var styleFilter by rememberSaveable { mutableStateOf(NotoStyleFilter.ALL) }
 
@@ -243,9 +247,8 @@ fun NotoScreen(
                                 )
                             }
                             BasicTextField(
-                                value = query,
-                                onValueChange = { query = it },
-                                singleLine = true,
+                                state = queryState,
+                                lineLimits = TextFieldLineLimits.SingleLine,
                                 textStyle = MaterialTheme.typography.bodyLarge.copy(
                                     color = MaterialTheme.colorScheme.onSurface,
                                 ),
@@ -256,7 +259,7 @@ fun NotoScreen(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { query = "" }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { queryState.clearText() }, modifier = Modifier.size(36.dp)) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = stringResource(R.string.close),
@@ -356,7 +359,7 @@ fun NotoScreen(
                         )
                         TextButton(
                             onClick = {
-                                query = ""
+                                queryState.clearText()
                                 selectedScriptId = null
                                 styleFilter = NotoStyleFilter.ALL
                             },
