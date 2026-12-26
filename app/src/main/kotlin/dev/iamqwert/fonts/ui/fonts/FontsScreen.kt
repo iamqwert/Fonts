@@ -576,6 +576,8 @@ private fun FontPreviewCard(
                 ) {
                     val metaBadge = if (family.isVariable) {
                         "VF · ${family.axes.size}"
+                    } else if (family.variants.size == 1) {
+                        "1 style"
                     } else {
                         "${family.variants.size} styles"
                     }

@@ -43,9 +43,9 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.R
+import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
-import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.SymbolGlyph
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
@@ -56,17 +56,14 @@ fun BagScreen(
     viewModel: BagViewModel,
     onBack: () -> Unit,
     onOpenFontDetail: (String) -> Unit,
-    onShowMessage: (String) -> Unit,
+    onOpenIcon: (name: String, style: SymbolStyle) -> Unit,
 ) {
     val bag by viewModel.bagState.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val copiedMsg = stringResource(R.string.copied)
     val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
 
     val webLink = remember(bag) { CodeGenerators.bagWebLink(bag) }
-    val cssImport = remember(bag) { CodeGenerators.bagCssImport(bag) }
-    val composeBundle = remember(bag) { CodeGenerators.bagComposeBundle(bag) }
 
     Scaffold(
         modifier = Modifier
@@ -201,6 +198,7 @@ fun BagScreen(
                     }
                     items(bag.icons, key = { it.id }) { icon ->
                         Surface(
+                            onClick = { onOpenIcon(icon.name, icon.style) },
                             shape = RoundedCornerShape(20.dp),
                             color = MaterialTheme.colorScheme.surfaceContainerLow,
                         ) {
@@ -233,43 +231,6 @@ fun BagScreen(
                                 }
                             }
                         }
-                    }
-                }
-
-                if (webLink.isNotBlank()) {
-                    item(key = "code_link") {
-                        CodeSnippetCard(
-                            title = stringResource(R.string.code_web_link),
-                            code = webLink,
-                            onCopy = {
-                                FileExporter.copyText(context, "Google Fonts Link", it)
-                                onShowMessage(copiedMsg)
-                            },
-                        )
-                    }
-                }
-                if (cssImport.isNotBlank()) {
-                    item(key = "code_import") {
-                        CodeSnippetCard(
-                            title = "@import CSS",
-                            code = cssImport,
-                            onCopy = {
-                                FileExporter.copyText(context, "Google Fonts CSS", it)
-                                onShowMessage(copiedMsg)
-                            },
-                        )
-                    }
-                }
-                if (composeBundle.isNotBlank()) {
-                    item(key = "code_compose") {
-                        CodeSnippetCard(
-                            title = stringResource(R.string.code_compose),
-                            code = composeBundle,
-                            onCopy = {
-                                FileExporter.copyText(context, "Compose Bundle", it)
-                                onShowMessage(copiedMsg)
-                            },
-                        )
                     }
                 }
             }

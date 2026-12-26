@@ -47,6 +47,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import dev.iamqwert.fonts.R
 
 enum class MainTab {
@@ -69,12 +70,12 @@ fun FloatingNavBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
+            .padding(start = 10.dp, end = 10.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Surface(
                 shape = CircleShape,
@@ -84,7 +85,7 @@ fun FloatingNavBar(
                 modifier = Modifier.weight(1f, fill = false),
             ) {
                 Row(
-                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -160,7 +161,7 @@ fun FloatingNavBar(
                         defaultElevation = 8.dp,
                         pressedElevation = 10.dp,
                     ),
-                    modifier = Modifier.size(56.dp),
+                    modifier = Modifier.size(52.dp),
                 ) {
                     BadgedBox(
                         badge = {
@@ -205,14 +206,14 @@ private fun FloatingTabPill(
         label = "tabFg",
     )
     val hPad by animateDpAsState(
-        targetValue = if (selected) 15.dp else 11.dp,
+        targetValue = if (selected) 12.dp else 9.dp,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "tabPad",
     )
 
     Row(
         modifier = Modifier
-            .height(46.dp)
+            .height(44.dp)
             .clip(CircleShape)
             .background(bgColor)
             .clickable(
@@ -228,14 +229,15 @@ private fun FloatingTabPill(
             imageVector = if (selected) selectedIcon else unselectedIcon,
             contentDescription = label,
             tint = contentColor,
-            modifier = Modifier.size(20.dp),
+            modifier = Modifier.size(18.dp),
         )
-        Spacer(Modifier.width(6.dp))
+        Spacer(Modifier.width(4.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelLarge,
+            style = MaterialTheme.typography.labelLarge.copy(letterSpacing = 0.sp),
             color = contentColor,
             maxLines = 1,
+            softWrap = false,
             overflow = TextOverflow.Ellipsis,
         )
     }

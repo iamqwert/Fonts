@@ -226,6 +226,6 @@
     <string name="licenses_view_full_text">View license</string>
     <string name="licenses_homepage">Website</string>
     <string name="batch_select">Batch select</string>
-    <string name="batch_select_hint">Tap icons to add or remove from bag</string>
+    <string name="batch_select_hint">Tap icons to toggle bag</string>
     <string name="done">Done</string>
 </resources>

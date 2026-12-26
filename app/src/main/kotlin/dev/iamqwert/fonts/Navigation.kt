@@ -457,7 +457,11 @@ fun MainNavigation(
                             viewModel = bagViewModel,
                             onBack = { backStack.removeLastOrNull() },
                             onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
-                            onShowMessage = showMessage,
+                            onOpenIcon = { name, style ->
+                                selectedTab = MainTab.ICONS
+                                iconsViewModel.selectIconByName(name, style)
+                                backStack.removeLastOrNull()
+                            },
                         )
                     }
                 }
