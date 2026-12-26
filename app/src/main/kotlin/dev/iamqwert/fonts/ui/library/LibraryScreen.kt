@@ -334,7 +334,7 @@ private fun FavoriteFontRow(
                     maxLines = 1,
                 )
             }
-            IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.Favorite,
                     contentDescription = stringResource(R.string.remove_favorite),
@@ -396,7 +396,7 @@ private fun FavoriteIconRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onRemove, modifier = Modifier.size(36.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.Favorite,
                     contentDescription = stringResource(R.string.remove_favorite),
@@ -482,7 +482,7 @@ private fun HistoryRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            IconButton(onClick = onRemove, modifier = Modifier.size(32.dp)) {
+            IconButton(onClick = onRemove, modifier = Modifier.size(40.dp)) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
                     contentDescription = stringResource(R.string.close),

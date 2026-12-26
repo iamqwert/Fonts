@@ -11,16 +11,23 @@ HSPLdev/iamqwert/fonts/ui/components/TopSearchHeaderKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/components/SymbolGlyphKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/components/FontPreviewTextKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/components/CodeSnippetCardKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/components/LocaleUtilsKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/icons/IconsScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/icons/IconsComponentsKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/icons/IconsViewModel;->**(**)**
 HSPLdev/iamqwert/fonts/ui/icons/IconDetailSheetKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/fonts/FontsScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/FontFiltersSheetKt;->**(**)**
 HSPLdev/iamqwert/fonts/ui/fonts/FontsViewModel;->**(**)**
 HSPLdev/iamqwert/fonts/ui/fonts/FontDetailScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/FontCompareScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/fonts/NotoScreenKt;->**(**)**
+HSPLdev/iamqwert/fonts/ui/about/LicensesScreenKt;->**(**)**
 
 # Data layer, caching, and metadata parsing
 HSPLdev/iamqwert/fonts/data/cache/TypefaceCache;->**(**)**
 HSPLdev/iamqwert/fonts/data/cache/MetadataCache;->**(**)**
+HSPLdev/iamqwert/fonts/data/local/IconCategoryLocalizer;->**(**)**
 HSPLdev/iamqwert/fonts/data/local/PreferencesStore;->**(**)**
 HSPLdev/iamqwert/fonts/data/remote/GoogleFontsApi;->**(**)**
 HSPLdev/iamqwert/fonts/data/repository/IconsRepository;->**(**)**

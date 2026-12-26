@@ -259,7 +259,7 @@ fun NotoScreen(
                             )
                         }
                         if (query.isNotEmpty()) {
-                            IconButton(onClick = { queryState.clearText() }, modifier = Modifier.size(36.dp)) {
+                            IconButton(onClick = { queryState.clearText() }, modifier = Modifier.size(40.dp)) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
                                     contentDescription = stringResource(R.string.close),
