@@ -217,7 +217,7 @@ fun FontsScreen(
                     bottom = bottomClearance,
                 ),
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
 
             // Borderless tonal Filters + Compare + Noto pills + compact view mode cycle button
@@ -760,13 +760,13 @@ private fun FontPreviewCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(18.dp),
-            verticalArrangement = Arrangement.spacedBy(10.dp),
+                .padding(horizontal = 18.dp, vertical = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text(
@@ -778,65 +778,49 @@ private fun FontPreviewCard(
                             .weight(1f)
                             .sharedFontTitle(family.family),
                     )
-                    IconButton(onClick = onToggleCompare, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onToggleCompare, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
                             contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
-                            tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                            tint = if (inCompare) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
+                            },
+                            modifier = Modifier.size(19.dp),
                         )
                     }
-                    IconButton(onClick = onToggleBag, modifier = Modifier.size(40.dp)) {
+                    IconButton(onClick = onToggleBag, modifier = Modifier.size(36.dp)) {
                         Icon(
                             imageVector = if (inBag) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
                             contentDescription = stringResource(R.string.add_to_bag),
-                            tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    val metaBadge = if (family.isVariable) {
-                        "VF · ${family.axes.size}"
-                    } else if (family.variants.size == 1) {
-                        "1 style"
-                    } else {
-                        "${family.variants.size} styles"
-                    }
-                    Surface(
-                        shape = CircleShape,
-                        color = if (family.isVariable) {
-                            MaterialTheme.colorScheme.primaryContainer
-                        } else {
-                            MaterialTheme.colorScheme.surfaceContainerHighest
-                        },
-                    ) {
-                        Text(
-                            text = metaBadge,
-                            style = MaterialTheme.typography.labelSmall,
-                            color = if (family.isVariable) {
-                                MaterialTheme.colorScheme.onPrimaryContainer
+                            tint = if (inBag) {
+                                MaterialTheme.colorScheme.primary
                             } else {
-                                MaterialTheme.colorScheme.onSurfaceVariant
+                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.72f)
                             },
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
-                        )
-                    }
-                    if (family.designers.isNotEmpty()) {
-                        Text(
-                            text = family.designers.joinToString(", "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
+                val styleMeta = if (family.isVariable) {
+                    "Variable · ${family.axes.size}"
+                } else if (family.variants.size == 1) {
+                    "1 style"
+                } else {
+                    "${family.variants.size} styles"
+                }
+                val metaLine = listOfNotNull(
+                    styleMeta,
+                    family.designers.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                ).joinToString(" · ")
+                Text(
+                    text = metaLine,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
             }
 
             FontPreviewText(
@@ -849,7 +833,7 @@ private fun FontPreviewCard(
                 useMenuSubset = useMenuSubset,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 4.dp),
+                    .padding(top = 2.dp),
             )
         }
     }

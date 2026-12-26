@@ -717,31 +717,54 @@ fun FontDetailScreen(
                 }
             }
 
-            // Code Snippets
-            CodeSnippetCard(
-                title = stringResource(R.string.code_web_link),
-                code = CodeGenerators.fontWebLink(family, currentAxesMap),
-                onCopy = {
-                    FileExporter.copyText(context, family.family, it)
-                    onShowMessage(copiedMsg)
-                },
+            // Code Snippets (unified segmented switcher card)
+            var activeCodeTab by remember { mutableIntStateOf(0) }
+            val codeTabs = listOf(
+                stringResource(R.string.code_web_link) to CodeGenerators.fontWebLink(family, currentAxesMap),
+                stringResource(R.string.code_css) to CodeGenerators.fontCssRule(family, currentAxesMap),
+                stringResource(R.string.code_compose) to CodeGenerators.fontComposeSnippet(family, currentAxesMap),
             )
-            CodeSnippetCard(
-                title = stringResource(R.string.code_css),
-                code = CodeGenerators.fontCssRule(family, currentAxesMap),
-                onCopy = {
-                    FileExporter.copyText(context, family.family, it)
-                    onShowMessage(copiedMsg)
-                },
-            )
-            CodeSnippetCard(
-                title = stringResource(R.string.code_compose),
-                code = CodeGenerators.fontComposeSnippet(family, currentAxesMap),
-                onCopy = {
-                    FileExporter.copyText(context, family.family, it)
-                    onShowMessage(copiedMsg)
-                },
-            )
+            val (selectedCodeTitle, selectedCodeContent) = codeTabs[activeCodeTab.coerceIn(codeTabs.indices)]
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    codeTabs.forEachIndexed { index, (label, _) ->
+                        ToggleButton(
+                            checked = activeCodeTab == index,
+                            onCheckedChange = { activeCodeTab = index },
+                            modifier = Modifier
+                                .weight(1f)
+                                .semantics { role = Role.RadioButton },
+                            shapes = when (index) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                codeTabs.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
+                        ) {
+                            Text(
+                                text = label,
+                                style = MaterialTheme.typography.labelLarge,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                    }
+                }
+                CodeSnippetCard(
+                    title = selectedCodeTitle,
+                    code = selectedCodeContent,
+                    onCopy = {
+                        FileExporter.copyText(context, family.family, it)
+                        onShowMessage(copiedMsg)
+                    },
+                )
+            }
         }
     }
 }

@@ -80,8 +80,8 @@ fun FloatingNavBar(
             Surface(
                 shape = CircleShape,
                 color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 6.dp,
-                shadowElevation = 12.dp,
+                tonalElevation = 3.dp,
+                shadowElevation = 4.dp,
                 modifier = Modifier.weight(1f, fill = false),
             ) {
                 Row(
@@ -134,7 +134,7 @@ fun FloatingNavBar(
                     targetValue = if (hasItems) {
                         MaterialTheme.colorScheme.primary
                     } else {
-                        MaterialTheme.colorScheme.primaryContainer
+                        MaterialTheme.colorScheme.surfaceContainerHigh
                     },
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "bagFabBg",
@@ -143,7 +143,7 @@ fun FloatingNavBar(
                     targetValue = if (hasItems) {
                         MaterialTheme.colorScheme.onPrimary
                     } else {
-                        MaterialTheme.colorScheme.onPrimaryContainer
+                        MaterialTheme.colorScheme.onSurfaceVariant
                     },
                     animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
                     label = "bagFabFg",
@@ -158,8 +158,8 @@ fun FloatingNavBar(
                     containerColor = fabContainerColor,
                     contentColor = fabContentColor,
                     elevation = FloatingActionButtonDefaults.elevation(
-                        defaultElevation = 8.dp,
-                        pressedElevation = 10.dp,
+                        defaultElevation = 4.dp,
+                        pressedElevation = 6.dp,
                     ),
                     modifier = Modifier.size(52.dp),
                 ) {
