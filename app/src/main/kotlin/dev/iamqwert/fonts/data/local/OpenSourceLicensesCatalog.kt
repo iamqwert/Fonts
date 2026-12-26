@@ -141,7 +141,7 @@ object OpenSourceLicensesCatalog {
             summaryEn = "Open-source font catalog and Noto families (individual fonts are licensed under SIL OFL 1.1, Apache 2.0, or UFL 1.0)",
             summaryZh = "开源字体目录与 Noto 多语言字体（各字体分别采用 SIL OFL 1.1、Apache 2.0 或 UFL 1.0 许可）",
         ),
-    )
+    ).sortedBy { it.name.lowercase() }
 
     fun licenseBySpdx(spdxId: String): LicenseFullText =
         licenses.firstOrNull { it.spdxId.equals(spdxId, ignoreCase = true) } ?: licenses.first()

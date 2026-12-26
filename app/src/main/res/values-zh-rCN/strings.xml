@@ -225,4 +225,7 @@
     <string name="licenses_assets_body">Material Symbols 与 Material Icons 采用 Apache License 2.0 许可；通过 Google Fonts 获取的各字体分别遵循其作者声明的开源许可（主要为 SIL OFL 1.1、Apache 2.0 或 UFL 1.0），商用再分发前请核对对应字体的具体许可条款。</string>
     <string name="licenses_view_full_text">查看许可全文</string>
     <string name="licenses_homepage">项目主页</string>
+    <string name="batch_select">批量选择</string>
+    <string name="batch_select_hint">点击图标直接加入或移出购物袋</string>
+    <string name="done">完成</string>
 </resources>

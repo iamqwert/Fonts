@@ -1014,7 +1014,7 @@ private fun FontFiltersSheet(
                     )
                     state.availableSubsets.forEach { sub ->
                         FilterTile(
-                            label = subsetDisplayName(sub),
+                            label = subsetDisplayName(sub, isChinese),
                             selected = state.filter.selectedSubset == sub,
                             onClick = { onSelectSubset(sub) },
                         )
@@ -1107,21 +1107,43 @@ private fun fontStrokeLabel(stroke: String, isChinese: Boolean): String {
     }
 }
 
-private fun subsetDisplayName(subset: String): String = when (subset) {
-    "latin" -> "Latin"
-    "latin-ext" -> "Latin Extended"
-    "chinese-simplified" -> "简体中文 · SC"
-    "chinese-traditional" -> "繁體中文 · TC"
-    "japanese" -> "日本語 · JP"
-    "korean" -> "한국어 · KR"
-    "cyrillic" -> "Cyrillic"
-    "greek" -> "Greek"
-    "arabic" -> "Arabic"
-    "hebrew" -> "Hebrew"
-    "devanagari" -> "Devanagari"
-    "thai" -> "Thai"
-    "vietnamese" -> "Vietnamese"
-    "bengali" -> "Bengali"
-    "tamil" -> "Tamil"
-    else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
+private fun subsetDisplayName(subset: String, isChinese: Boolean): String {
+    if (isChinese) {
+        return when (subset) {
+            "latin" -> "拉丁文"
+            "latin-ext" -> "拉丁文扩展"
+            "chinese-simplified" -> "简体中文"
+            "chinese-traditional" -> "繁体中文"
+            "japanese" -> "日文"
+            "korean" -> "韩文"
+            "cyrillic" -> "西里尔文"
+            "greek" -> "希腊文"
+            "arabic" -> "阿拉伯文"
+            "hebrew" -> "希伯来文"
+            "devanagari" -> "天城文"
+            "thai" -> "泰文"
+            "vietnamese" -> "越南文"
+            "bengali" -> "孟加拉文"
+            "tamil" -> "泰米尔文"
+            else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
+        }
+    }
+    return when (subset) {
+        "latin" -> "Latin"
+        "latin-ext" -> "Latin Extended"
+        "chinese-simplified" -> "Simplified Chinese"
+        "chinese-traditional" -> "Traditional Chinese"
+        "japanese" -> "Japanese"
+        "korean" -> "Korean"
+        "cyrillic" -> "Cyrillic"
+        "greek" -> "Greek"
+        "arabic" -> "Arabic"
+        "hebrew" -> "Hebrew"
+        "devanagari" -> "Devanagari"
+        "thai" -> "Thai"
+        "vietnamese" -> "Vietnamese"
+        "bengali" -> "Bengali"
+        "tamil" -> "Tamil"
+        else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
+    }
 }

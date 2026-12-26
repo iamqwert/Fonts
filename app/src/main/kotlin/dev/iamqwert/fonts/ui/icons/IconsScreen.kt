@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts.ui.icons
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
@@ -11,6 +12,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -38,7 +40,10 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.rounded.Apps
+import androidx.compose.material.icons.rounded.BookmarkAdd
+import androidx.compose.material.icons.rounded.BookmarkAdded
 import androidx.compose.material.icons.rounded.Check
+import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.GridView
 import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
@@ -47,6 +52,7 @@ import androidx.compose.material.icons.rounded.ViewAgenda
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -65,6 +71,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
@@ -113,6 +120,11 @@ fun IconsScreen(
     val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
     val navBarBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomClearance = if (isWideScreen) navBarBottom + 24.dp else navBarBottom + 96.dp
+    var isBatchSelectMode by remember { mutableStateOf(false) }
+
+    BackHandler(enabled = isBatchSelectMode) {
+        isBatchSelectMode = false
+    }
 
     val minCellSize = when (state.filter.viewMode) {
         IconViewMode.COMPACT_GRID -> 64.dp
@@ -494,6 +506,62 @@ fun IconsScreen(
                                     viewModel.setViewMode(nextViewMode)
                                 },
                             )
+
+                            UtilityIconTile(
+                                icon = Icons.Rounded.Checklist,
+                                contentDescription = stringResource(R.string.batch_select),
+                                active = isBatchSelectMode,
+                                onClick = {
+                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                    isBatchSelectMode = !isBatchSelectMode
+                                },
+                            )
+                        }
+                    }
+
+                    AnimatedVisibility(
+                        visible = isBatchSelectMode,
+                        enter = expandVertically(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            expandFrom = Alignment.Top,
+                        ) + fadeIn(animationSpec = tween(durationMillis = 160)),
+                        exit = shrinkVertically(
+                            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
+                            shrinkTowards = Alignment.Top,
+                        ) + fadeOut(animationSpec = tween(durationMillis = 140)),
+                    ) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(top = 8.dp),
+                            shape = RoundedCornerShape(16.dp),
+                            color = MaterialTheme.colorScheme.secondaryContainer,
+                        ) {
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(start = 14.dp, end = 6.dp, top = 4.dp, bottom = 4.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Checklist,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Text(
+                                    text = stringResource(R.string.batch_select_hint),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f),
+                                )
+                                TextButton(onClick = { isBatchSelectMode = false }) {
+                                    Text(stringResource(R.string.done))
+                                }
+                            }
                         }
                     }
 
@@ -547,6 +615,19 @@ fun IconsScreen(
             } else {
                 items(state.icons, key = { it.name }) { icon ->
                     val inBag = state.bag.containsIcon(icon.name, state.filter.style)
+                    val handleClick = {
+                        if (isBatchSelectMode) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            viewModel.toggleIconInBag(icon)
+                        } else {
+                            viewModel.selectIcon(icon)
+                        }
+                    }
+                    val handleLongClick = {
+                        haptics.performHapticFeedback(HapticFeedbackType.LongPress)
+                        viewModel.toggleIconInBag(icon)
+                        isBatchSelectMode = true
+                    }
                     when (state.filter.viewMode) {
                         IconViewMode.COMPACT_GRID -> CompactIconTile(
                             icon = icon,
@@ -554,7 +635,8 @@ fun IconsScreen(
                             axes = state.filter.axes,
                             inBag = inBag,
                             typefaceCache = viewModel.typefaceCache,
-                            onClick = { viewModel.selectIcon(icon) },
+                            onClick = handleClick,
+                            onLongClick = handleLongClick,
                         )
                         IconViewMode.GRID -> GridIconCard(
                             icon = icon,
@@ -562,7 +644,8 @@ fun IconsScreen(
                             axes = state.filter.axes,
                             inBag = inBag,
                             typefaceCache = viewModel.typefaceCache,
-                            onClick = { viewModel.selectIcon(icon) },
+                            onClick = handleClick,
+                            onLongClick = handleLongClick,
                         )
                         IconViewMode.LIST -> ListIconRow(
                             icon = icon,
@@ -570,10 +653,15 @@ fun IconsScreen(
                             axes = state.filter.axes,
                             inBag = inBag,
                             typefaceCache = viewModel.typefaceCache,
-                            onClick = { viewModel.selectIcon(icon) },
+                            onClick = handleClick,
+                            onLongClick = handleLongClick,
+                            onToggleBag = {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                viewModel.toggleIconInBag(icon)
+                            },
                         )
-                        }
                     }
+                }
                 }
             }
         }
@@ -840,11 +928,18 @@ private fun CompactIconTile(
     inBag: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(18.dp)
     Surface(
-        onClick = onClick,
-        modifier = Modifier.aspectRatio(1f),
-        shape = RoundedCornerShape(18.dp),
+        modifier = Modifier
+            .aspectRatio(1f)
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        shape = shape,
         color = if (inBag) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f)
         } else {
@@ -882,10 +977,17 @@ private fun GridIconCard(
     inBag: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        shape = shape,
         color = if (inBag) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
         } else {
@@ -941,10 +1043,18 @@ private fun ListIconRow(
     inBag: Boolean,
     typefaceCache: dev.iamqwert.fonts.data.cache.TypefaceCache,
     onClick: () -> Unit,
+    onLongClick: () -> Unit,
+    onToggleBag: () -> Unit,
 ) {
+    val shape = RoundedCornerShape(20.dp)
     Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(20.dp),
+        modifier = Modifier
+            .clip(shape)
+            .combinedClickable(
+                onClick = onClick,
+                onLongClick = onLongClick,
+            ),
+        shape = shape,
         color = if (inBag) {
             MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.6f)
         } else {
@@ -954,9 +1064,9 @@ private fun ListIconRow(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 14.dp, vertical = 12.dp),
+                .padding(start = 14.dp, end = 8.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Box(
                 modifier = Modifier
@@ -989,11 +1099,11 @@ private fun ListIconRow(
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            if (inBag) {
+            IconButton(onClick = onToggleBag, modifier = Modifier.size(36.dp)) {
                 Icon(
-                    imageVector = Icons.Rounded.Check,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    imageVector = if (inBag) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
+                    contentDescription = stringResource(if (inBag) R.string.remove_from_bag else R.string.add_to_bag),
+                    tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.size(20.dp),
                 )
             }

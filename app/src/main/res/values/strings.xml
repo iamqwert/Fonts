@@ -225,4 +225,7 @@
     <string name="licenses_assets_body">Material Symbols and Material Icons are licensed under Apache License 2.0. Typefaces fetched from Google Fonts are licensed individually by their respective authors (typically SIL OFL 1.1, Apache 2.0, or UFL 1.0); verify each font\'s license before commercial redistribution.</string>
     <string name="licenses_view_full_text">View license</string>
     <string name="licenses_homepage">Website</string>
+    <string name="batch_select">Batch select</string>
+    <string name="batch_select_hint">Tap icons to add or remove from bag</string>
+    <string name="done">Done</string>
 </resources>
