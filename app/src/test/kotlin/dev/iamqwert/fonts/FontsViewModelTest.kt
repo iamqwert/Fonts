@@ -138,4 +138,31 @@ class FontsViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun searchSuggestions_predictFamiliesAndCategoriesOnlyWhenQueryNonBlank() = runTest {
+        val vm = createViewModel()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        // Blank query produces no suggestions (not search history)
+        assertTrue(vm.uiState.value.searchSuggestions.isEmpty())
+
+        // Prefix match prioritizes matching font family
+        vm.setQuery("ro")
+        assertEquals(listOf("Roboto"), vm.uiState.value.searchSuggestions.map { it.query })
+
+        // Word-start match finds "Noto Sans" and category "Sans Serif"
+        vm.setQuery("san")
+        val sanQueries = vm.uiState.value.searchSuggestions.map { it.query }
+        assertEquals(listOf("Noto Sans", "Sans Serif"), sanQueries)
+
+        // Exact match is excluded from suggestions
+        vm.setQuery("Roboto")
+        assertFalse(vm.uiState.value.searchSuggestions.any { it.query.equals("Roboto", ignoreCase = true) })
+
+        collectJob.cancel()
+    }
 }

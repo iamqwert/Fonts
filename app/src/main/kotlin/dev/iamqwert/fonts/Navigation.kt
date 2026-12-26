@@ -67,6 +67,7 @@ import androidx.navigation3.ui.LocalNavAnimatedContentScope
 import androidx.navigation3.ui.NavDisplay
 import androidx.navigationevent.NavigationEvent
 import androidx.window.core.layout.WindowSizeClass
+import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.about.LicensesScreen
 import dev.iamqwert.fonts.ui.bag.BagScreen
 import dev.iamqwert.fonts.ui.bag.BagViewModel
@@ -94,7 +95,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun MainNavigation(
     app: FontsApp,
-    isDarkTheme: Boolean,
+    themeMode: ThemeMode,
     pendingLaunchTarget: AppLaunchTarget? = null,
     onConsumeLaunchTarget: () -> Unit = {},
     onToggleTheme: () -> Unit,
@@ -267,6 +268,7 @@ fun MainNavigation(
                             WindowSizeClass.WIDTH_DP_EXPANDED_LOWER_BOUND,
                         )
                         val detailPaneWidth = if (isExpandedScreen) 480.dp else 400.dp
+                        val bagState by bagViewModel.bagState.collectAsStateWithLifecycle()
 
                         val mainContent: @Composable (Modifier) -> Unit = { contentMod ->
                             AnimatedContent(
@@ -280,7 +282,7 @@ fun MainNavigation(
                                 when (tab) {
                                     MainTab.ICONS -> IconsScreen(
                                         viewModel = iconsViewModel,
-                                        isDarkTheme = isDarkTheme,
+                                        themeMode = themeMode,
                                         onToggleTheme = onToggleTheme,
                                         onOpenBag = { backStack.add(BagRoute) },
                                         onOpenLibrary = { backStack.add(LibraryRoute) },
@@ -292,7 +294,7 @@ fun MainNavigation(
                                         Row(modifier = Modifier.fillMaxSize()) {
                                             FontsScreen(
                                                 viewModel = fontsViewModel,
-                                                isDarkTheme = isDarkTheme,
+                                                themeMode = themeMode,
                                                 onToggleTheme = onToggleTheme,
                                                 onOpenBag = { backStack.add(BagRoute) },
                                                 onOpenLibrary = { backStack.add(LibraryRoute) },
@@ -321,7 +323,7 @@ fun MainNavigation(
                                     } else {
                                         FontsScreen(
                                             viewModel = fontsViewModel,
-                                            isDarkTheme = isDarkTheme,
+                                            themeMode = themeMode,
                                             onToggleTheme = onToggleTheme,
                                             onOpenBag = { backStack.add(BagRoute) },
                                             onOpenLibrary = { backStack.add(LibraryRoute) },
@@ -334,10 +336,9 @@ fun MainNavigation(
                                         )
                                     }
                                     MainTab.KNOWLEDGE -> {
-                                        val bagState by bagViewModel.bagState.collectAsStateWithLifecycle()
                                         val libState by libraryViewModel.state.collectAsStateWithLifecycle()
                                         KnowledgeScreen(
-                                            isDarkTheme = isDarkTheme,
+                                            themeMode = themeMode,
                                             onToggleTheme = onToggleTheme,
                                             bagCount = bagState.totalCount,
                                             favoritesCount = libState.totalFavorites,
@@ -402,6 +403,8 @@ fun MainNavigation(
                                     FloatingNavBar(
                                         selectedTab = selectedTab,
                                         onSelectTab = { selectedTab = it },
+                                        bagCount = bagState.totalCount,
+                                        onOpenBag = { backStack.add(BagRoute) },
                                         modifier = Modifier.align(Alignment.BottomCenter),
                                     )
                                 }

@@ -347,7 +347,6 @@ private fun LicenseFullTextSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .navigationBarsPadding()
                 .padding(horizontal = 20.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp),
         ) {
@@ -380,6 +379,7 @@ private fun LicenseFullTextSheet(
                             .weight(1f, fill = false)
                             .nestedScroll(stopSheetScroll)
                             .verticalScroll(scrollState)
+                            .navigationBarsPadding()
                             .padding(bottom = 24.dp),
                     )
                 }

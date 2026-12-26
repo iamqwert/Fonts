@@ -24,7 +24,12 @@ import androidx.compose.material.icons.outlined.Category
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material.icons.rounded.AutoStories
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.ShoppingBag
 import androidx.compose.material.icons.rounded.TextFields
+import androidx.compose.material3.Badge
+import androidx.compose.material3.BadgedBox
+import androidx.compose.material3.FloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -40,6 +45,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
 
@@ -54,6 +60,8 @@ fun FloatingNavBar(
     selectedTab: MainTab,
     onSelectTab: (MainTab) -> Unit,
     modifier: Modifier = Modifier,
+    bagCount: Int = 0,
+    onOpenBag: (() -> Unit)? = null,
 ) {
     val haptics = LocalHapticFeedback.current
 
@@ -61,56 +69,118 @@ fun FloatingNavBar(
         modifier = modifier
             .fillMaxWidth()
             .navigationBarsPadding()
-            .padding(bottom = 14.dp),
+            .padding(start = 12.dp, end = 12.dp, bottom = 14.dp),
         contentAlignment = Alignment.Center,
     ) {
-        Surface(
-            shape = CircleShape,
-            color = MaterialTheme.colorScheme.surfaceContainerHigh,
-            tonalElevation = 6.dp,
-            shadowElevation = 12.dp,
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp),
-                verticalAlignment = Alignment.CenterVertically,
+            Surface(
+                shape = CircleShape,
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 6.dp,
+                shadowElevation = 12.dp,
+                modifier = Modifier.weight(1f, fill = false),
             ) {
-                FloatingTabPill(
-                    selected = selectedTab == MainTab.ICONS,
-                    label = stringResource(R.string.tab_icons),
-                    selectedIcon = Icons.Rounded.Category,
-                    unselectedIcon = Icons.Outlined.Category,
-                    onClick = {
-                        if (selectedTab != MainTab.ICONS) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(MainTab.ICONS)
-                        }
+                Row(
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    FloatingTabPill(
+                        selected = selectedTab == MainTab.ICONS,
+                        label = stringResource(R.string.tab_icons),
+                        selectedIcon = Icons.Rounded.Category,
+                        unselectedIcon = Icons.Outlined.Category,
+                        onClick = {
+                            if (selectedTab != MainTab.ICONS) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTab(MainTab.ICONS)
+                            }
+                        },
+                    )
+                    FloatingTabPill(
+                        selected = selectedTab == MainTab.FONTS,
+                        label = stringResource(R.string.tab_fonts),
+                        selectedIcon = Icons.Rounded.TextFields,
+                        unselectedIcon = Icons.Outlined.TextFields,
+                        onClick = {
+                            if (selectedTab != MainTab.FONTS) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTab(MainTab.FONTS)
+                            }
+                        },
+                    )
+                    FloatingTabPill(
+                        selected = selectedTab == MainTab.KNOWLEDGE,
+                        label = stringResource(R.string.tab_knowledge),
+                        selectedIcon = Icons.Rounded.AutoStories,
+                        unselectedIcon = Icons.Outlined.AutoStories,
+                        onClick = {
+                            if (selectedTab != MainTab.KNOWLEDGE) {
+                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                onSelectTab(MainTab.KNOWLEDGE)
+                            }
+                        },
+                    )
+                }
+            }
+
+            if (onOpenBag != null) {
+                val hasItems = bagCount > 0
+                val fabContainerColor by animateColorAsState(
+                    targetValue = if (hasItems) {
+                        MaterialTheme.colorScheme.primary
+                    } else {
+                        MaterialTheme.colorScheme.primaryContainer
                     },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "bagFabBg",
                 )
-                FloatingTabPill(
-                    selected = selectedTab == MainTab.FONTS,
-                    label = stringResource(R.string.tab_fonts),
-                    selectedIcon = Icons.Rounded.TextFields,
-                    unselectedIcon = Icons.Outlined.TextFields,
-                    onClick = {
-                        if (selectedTab != MainTab.FONTS) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(MainTab.FONTS)
-                        }
+                val fabContentColor by animateColorAsState(
+                    targetValue = if (hasItems) {
+                        MaterialTheme.colorScheme.onPrimary
+                    } else {
+                        MaterialTheme.colorScheme.onPrimaryContainer
                     },
+                    animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                    label = "bagFabFg",
                 )
-                FloatingTabPill(
-                    selected = selectedTab == MainTab.KNOWLEDGE,
-                    label = stringResource(R.string.tab_knowledge),
-                    selectedIcon = Icons.Rounded.AutoStories,
-                    unselectedIcon = Icons.Outlined.AutoStories,
+
+                FloatingActionButton(
                     onClick = {
-                        if (selectedTab != MainTab.KNOWLEDGE) {
-                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                            onSelectTab(MainTab.KNOWLEDGE)
-                        }
+                        haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                        onOpenBag()
                     },
-                )
+                    shape = CircleShape,
+                    containerColor = fabContainerColor,
+                    contentColor = fabContentColor,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 8.dp,
+                        pressedElevation = 10.dp,
+                    ),
+                    modifier = Modifier.size(56.dp),
+                ) {
+                    BadgedBox(
+                        badge = {
+                            if (hasItems) {
+                                Badge(
+                                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
+                                    contentColor = MaterialTheme.colorScheme.onTertiaryContainer,
+                                ) {
+                                    Text(if (bagCount > 99) "99+" else bagCount.toString())
+                                }
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ShoppingBag,
+                            contentDescription = stringResource(R.string.selection_bag),
+                            modifier = Modifier.size(22.dp),
+                        )
+                    }
+                }
             }
         }
     }
@@ -135,14 +205,14 @@ private fun FloatingTabPill(
         label = "tabFg",
     )
     val hPad by animateDpAsState(
-        targetValue = if (selected) 18.dp else 14.dp,
+        targetValue = if (selected) 15.dp else 11.dp,
         animationSpec = spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessMedium),
         label = "tabPad",
     )
 
     Row(
         modifier = Modifier
-            .height(48.dp)
+            .height(46.dp)
             .clip(CircleShape)
             .background(bgColor)
             .clickable(
@@ -160,12 +230,13 @@ private fun FloatingTabPill(
             tint = contentColor,
             modifier = Modifier.size(20.dp),
         )
-        Spacer(Modifier.width(8.dp))
+        Spacer(Modifier.width(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
             color = contentColor,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }

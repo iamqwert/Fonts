@@ -10,7 +10,7 @@ import android.view.animation.DecelerateInterpolator
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
-import androidx.compose.foundation.isSystemInDarkTheme
+
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -62,14 +62,7 @@ class MainActivity : ComponentActivity() {
 
         setContent {
             val themeMode by app.preferencesStore.themeMode.collectAsStateWithLifecycle(initialValue = ThemeMode.SYSTEM)
-            val systemDark = isSystemInDarkTheme()
             val scope = rememberCoroutineScope()
-
-            val isDark = when (themeMode) {
-                ThemeMode.DARK -> true
-                ThemeMode.LIGHT -> false
-                ThemeMode.SYSTEM -> systemDark
-            }
 
             FontsTheme(themeMode = themeMode) {
                 Surface(
@@ -78,11 +71,15 @@ class MainActivity : ComponentActivity() {
                 ) {
                     MainNavigation(
                         app = app,
-                        isDarkTheme = isDark,
+                        themeMode = themeMode,
                         pendingLaunchTarget = pendingLaunchTarget,
                         onConsumeLaunchTarget = { pendingLaunchTarget = null },
                         onToggleTheme = {
-                            val next = if (isDark) ThemeMode.LIGHT else ThemeMode.DARK
+                            val next = when (themeMode) {
+                                ThemeMode.SYSTEM -> ThemeMode.LIGHT
+                                ThemeMode.LIGHT -> ThemeMode.DARK
+                                ThemeMode.DARK -> ThemeMode.SYSTEM
+                            }
                             scope.launch { app.preferencesStore.setThemeMode(next) }
                         },
                     )

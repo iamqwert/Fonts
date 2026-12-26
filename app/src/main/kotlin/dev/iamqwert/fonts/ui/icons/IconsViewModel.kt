@@ -22,9 +22,11 @@ import dev.iamqwert.fonts.data.model.SymbolStyle
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.IconsCatalogSource
 import dev.iamqwert.fonts.data.repository.IconsRepository
+import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
+import dev.iamqwert.fonts.ui.components.SearchSuggestion
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -49,6 +51,7 @@ data class IconsUiState(
     val showAxesPanel: Boolean = false,
     val bag: SelectionBagState = SelectionBagState(),
     val library: LibraryState = LibraryState(),
+    val searchSuggestions: List<SearchSuggestion> = emptyList(),
 )
 
 class IconsViewModel internal constructor(
@@ -122,6 +125,7 @@ class IconsViewModel internal constructor(
             IconSortOrder.POPULAR -> filtered.sortedByDescending { it.popularity }
             IconSortOrder.NAME -> filtered.sortedBy { it.name }
         }
+        val suggestions = buildSearchSuggestions(catalog.icons, f.iconSet, f.query)
         IconsUiState(
             filter = f,
             icons = sorted,
@@ -137,6 +141,7 @@ class IconsViewModel internal constructor(
             showAxesPanel = axesOpen,
             bag = bag,
             library = library,
+            searchSuggestions = suggestions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IconsUiState())
 
@@ -342,6 +347,90 @@ class IconsViewModel internal constructor(
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T {
             return IconsViewModel(iconsRepository, bagRepository, libraryRepository) as T
+        }
+    }
+
+    internal companion object {
+        private const val MAX_SUGGESTIONS = 6
+
+        internal fun buildSearchSuggestions(
+            icons: List<SymbolIconItem>,
+            iconSet: IconSet,
+            rawQuery: String,
+        ): List<SearchSuggestion> {
+            val q = rawQuery.trim().lowercase()
+            if (q.isEmpty()) return emptyList()
+
+            val setIcons = icons.filter { icon ->
+                when (iconSet) {
+                    IconSet.MATERIAL_SYMBOLS -> icon.isMaterialSymbol
+                    IconSet.MATERIAL_ICONS -> icon.isMaterialIcon
+                }
+            }
+
+            val results = ArrayList<SearchSuggestion>(MAX_SUGGESTIONS)
+            val seenQueries = HashSet<String>()
+
+            fun tryAdd(suggestion: SearchSuggestion): Boolean {
+                val key = suggestion.query.lowercase()
+                if (key == q || !seenQueries.add(key)) return false
+                results.add(suggestion)
+                return results.size >= MAX_SUGGESTIONS
+            }
+
+            // 1. Icon name / title prefix matches (most popular first)
+            for (icon in setIcons) {
+                if (icon.name.startsWith(q) || icon.displayTitle.lowercase().startsWith(q)) {
+                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = icon.categories.firstOrNull()))) {
+                        return results
+                    }
+                }
+            }
+
+            // 2. Tag prefix matches ranked by icon popularity
+            val tagScores = LinkedHashMap<String, Int>()
+            for (icon in setIcons) {
+                val weight = icon.popularity.coerceAtLeast(1)
+                for (tag in icon.tags) {
+                    val lower = tag.lowercase()
+                    if (lower.startsWith(q) && lower != q) {
+                        tagScores[lower] = (tagScores[lower] ?: 0) + weight
+                    }
+                }
+            }
+            for ((tag, _) in tagScores.entries.sortedByDescending { it.value }) {
+                if (tryAdd(SearchSuggestion(query = tag, label = tag, subtitleRes = R.string.tags))) {
+                    return results
+                }
+            }
+
+            // 3. Icon word-boundary / substring matches
+            for (icon in setIcons) {
+                if (icon.name.contains(q) || icon.displayTitle.lowercase().contains(q)) {
+                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = icon.categories.firstOrNull()))) {
+                        return results
+                    }
+                }
+            }
+
+            // 4. Tag substring matches
+            val subTagScores = LinkedHashMap<String, Int>()
+            for (icon in setIcons) {
+                val weight = icon.popularity.coerceAtLeast(1)
+                for (tag in icon.tags) {
+                    val lower = tag.lowercase()
+                    if (lower.contains(q) && !lower.startsWith(q)) {
+                        subTagScores[lower] = (subTagScores[lower] ?: 0) + weight
+                    }
+                }
+            }
+            for ((tag, _) in subTagScores.entries.sortedByDescending { it.value }) {
+                if (tryAdd(SearchSuggestion(query = tag, label = tag, subtitleRes = R.string.tags))) {
+                    return results
+                }
+            }
+
+            return results
         }
     }
 }

@@ -92,6 +92,7 @@ import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.data.model.FontSortOrder
 import dev.iamqwert.fonts.data.model.FontViewMode
+import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
@@ -102,7 +103,7 @@ import kotlin.math.roundToInt
 @Composable
 fun FontsScreen(
     viewModel: FontsViewModel,
-    isDarkTheme: Boolean,
+    themeMode: ThemeMode,
     onToggleTheme: () -> Unit,
     onOpenBag: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -162,13 +163,14 @@ fun FontsScreen(
                 query = state.filter.query,
                 onQueryChange = viewModel::setQuery,
                 placeholder = stringResource(R.string.search_fonts),
-                isDarkTheme = isDarkTheme,
+                themeMode = themeMode,
                 onToggleTheme = onToggleTheme,
                 bagCount = state.bag.totalCount,
-                onOpenBag = onOpenBag,
+                onOpenBag = if (isWideScreen) onOpenBag else null,
                 favoritesCount = state.library.totalFavorites,
                 onOpenLibrary = onOpenLibrary,
                 onOpenAbout = onOpenAbout,
+                suggestions = state.searchSuggestions,
                 modifier = Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 4.dp),
@@ -768,6 +770,7 @@ private fun FontFiltersSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { WindowInsets(0.dp) },
     ) {
         Column(
             modifier = Modifier

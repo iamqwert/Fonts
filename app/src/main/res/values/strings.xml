@@ -103,6 +103,8 @@
     <string name="collapse_code">Collapse</string>
     <string name="icon_set_symbols">Material Symbols</string>
     <string name="icon_set_icons">Material Icons</string>
+    <string name="icon_menu_set">Icon set</string>
+    <string name="icon_menu_style">Style</string>
     <string name="icon_sort_popular">Most popular</string>
     <string name="icon_sort_name">Name</string>
     <string name="decorative_stroke">Decorative stroke</string>
@@ -206,7 +208,8 @@
 
     <string name="about_and_storage">Storage &amp; about</string>
     <string name="about_version">Version %1$s</string>
-    <string name="about_tagline">Native Android client for Google Fonts and Material Symbols.</string>
+    <string name="about_tagline">Native Android client for Google Fonts and Material Symbols</string>
+    <string name="search_suggestion_insert">Fill search query</string>
     <string name="storage_section_title">Local cache</string>
     <string name="storage_fonts_cache">Font files</string>
     <string name="storage_symbols_cache">Icon fonts</string>

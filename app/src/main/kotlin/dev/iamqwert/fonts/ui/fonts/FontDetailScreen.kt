@@ -72,6 +72,7 @@ import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -128,6 +129,7 @@ fun FontDetailScreen(
                     },
                 )
             },
+            contentWindowInsets = WindowInsets(0, 0, 0, 0),
         ) { innerPadding ->
             Box(Modifier.fillMaxSize().padding(innerPadding), contentAlignment = Alignment.Center) {
                 Text(stringResource(R.string.no_results))
@@ -521,7 +523,20 @@ fun FontDetailScreen(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Text(stringResource(R.string.metadata), style = MaterialTheme.typography.titleSmall)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(stringResource(R.string.metadata), style = MaterialTheme.typography.titleSmall)
+                        if (family.lastModified.isNotBlank()) {
+                            Text(
+                                text = stringResource(R.string.last_updated, family.lastModified),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     if (family.designers.isNotEmpty()) {
                         MetaRow(stringResource(R.string.designers), family.designers.joinToString(", "))
                     }
@@ -534,9 +549,6 @@ fun FontDetailScreen(
                         },
                     )
                     MetaRow(stringResource(R.string.weights), family.weights.joinToString(", "))
-                    if (family.lastModified.isNotBlank()) {
-                        MetaRow(stringResource(R.string.last_updated, family.lastModified), "")
-                    }
                     if (family.subsets.isNotEmpty()) {
                         Text(
                             stringResource(R.string.subsets),
@@ -846,11 +858,22 @@ private fun UiScenePreviewCard(
 private fun MetaRow(label: String, value: String) {
     Row(
         modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(16.dp),
+        verticalAlignment = Alignment.Top,
     ) {
-        Text(label, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
+        Text(
+            text = label,
+            style = MaterialTheme.typography.bodyMedium,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
         if (value.isNotBlank()) {
-            Text(value, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface)
+            Text(
+                text = value,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(1f),
+            )
         }
     }
 }

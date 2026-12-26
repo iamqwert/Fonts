@@ -128,4 +128,32 @@ class IconsViewModelTest {
 
         collectJob.cancel()
     }
+
+    @Test
+    fun searchSuggestions_predictIconsAndTagsOnlyWhenQueryNonBlank() = runTest {
+        val vm = createViewModel()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        // Blank query produces no suggestions (not search history)
+        assertTrue(vm.uiState.value.searchSuggestions.isEmpty())
+
+        // Prefix matches icon name and related tag
+        vm.setQuery("ho")
+        val hoQueries = vm.uiState.value.searchSuggestions.map { it.query }
+        assertEquals(listOf("home", "house"), hoQueries)
+
+        // Exact query is excluded so dropdown does not repeat typed term
+        vm.setQuery("home")
+        assertFalse(vm.uiState.value.searchSuggestions.any { it.query == "home" })
+
+        // Respects active icon set (Material Icons excludes symbol-only brand_family)
+        vm.setIconSet(IconSet.MATERIAL_ICONS)
+        vm.setQuery("bra")
+        assertTrue(vm.uiState.value.searchSuggestions.isEmpty())
+
+        collectJob.cancel()
+    }
 }

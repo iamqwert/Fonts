@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -130,6 +131,7 @@ fun IconDetailSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+        contentWindowInsets = { WindowInsets(0.dp) },
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             IconDetailContent(
@@ -382,6 +384,10 @@ fun IconDetailContent(
             }
         }
 
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
         // File export actions (single crisp row)
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -519,6 +525,7 @@ fun IconDetailContent(
                 onReset = onResetAxes,
                 onChangeFinished = onAxesFinished,
             )
+        }
         }
 
         // Tags

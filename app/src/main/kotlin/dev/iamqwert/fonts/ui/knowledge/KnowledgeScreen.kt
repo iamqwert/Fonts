@@ -73,13 +73,14 @@ import dev.iamqwert.fonts.data.local.FaqEntry
 import dev.iamqwert.fonts.data.local.GlossaryEntry
 import dev.iamqwert.fonts.data.local.KnowledgeArticle
 import dev.iamqwert.fonts.data.local.KnowledgeCatalog
+import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
 import java.util.Locale
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun KnowledgeScreen(
-    isDarkTheme: Boolean,
+    themeMode: ThemeMode,
     onToggleTheme: () -> Unit,
     bagCount: Int,
     favoritesCount: Int,
@@ -119,10 +120,10 @@ fun KnowledgeScreen(
                 query = query,
                 onQueryChange = { query = it },
                 placeholder = stringResource(R.string.search_knowledge),
-                isDarkTheme = isDarkTheme,
+                themeMode = themeMode,
                 onToggleTheme = onToggleTheme,
                 bagCount = bagCount,
-                onOpenBag = onOpenBag,
+                onOpenBag = if (isWideScreen) onOpenBag else null,
                 favoritesCount = favoritesCount,
                 onOpenLibrary = onOpenLibrary,
                 onOpenAbout = onOpenAbout,

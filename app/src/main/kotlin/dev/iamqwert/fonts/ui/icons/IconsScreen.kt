@@ -9,7 +9,6 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -31,7 +30,6 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -43,11 +41,11 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -55,7 +53,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
-import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.pulltorefresh.PullToRefreshDefaults
@@ -74,9 +71,6 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.role
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -89,6 +83,7 @@ import dev.iamqwert.fonts.data.model.IconViewMode
 import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolIconItem
 import dev.iamqwert.fonts.data.model.SymbolStyle
+import dev.iamqwert.fonts.data.model.ThemeMode
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
 import dev.iamqwert.fonts.ui.components.SymbolGlyph
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
@@ -98,7 +93,7 @@ import kotlin.math.roundToInt
 @Composable
 fun IconsScreen(
     viewModel: IconsViewModel,
-    isDarkTheme: Boolean,
+    themeMode: ThemeMode,
     onToggleTheme: () -> Unit,
     onOpenBag: () -> Unit,
     onOpenLibrary: () -> Unit,
@@ -131,13 +126,14 @@ fun IconsScreen(
                 query = state.filter.query,
                 onQueryChange = viewModel::setQuery,
                 placeholder = stringResource(R.string.search_icons),
-                isDarkTheme = isDarkTheme,
+                themeMode = themeMode,
                 onToggleTheme = onToggleTheme,
                 bagCount = state.bag.totalCount,
-                onOpenBag = onOpenBag,
+                onOpenBag = if (isWideScreen) onOpenBag else null,
                 favoritesCount = state.library.totalFavorites,
                 onOpenLibrary = onOpenLibrary,
                 onOpenAbout = onOpenAbout,
+                suggestions = state.searchSuggestions,
                 modifier = Modifier
                     .statusBarsPadding()
                     .padding(horizontal = 4.dp),
@@ -176,46 +172,6 @@ fun IconsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-
-            // M3 Expressive Connected Toggle Group: 3 styles for Material Symbols, 5 scrollable styles for Material Icons
-            item(span = { GridItemSpan(maxLineSpan) }, key = "style_tabs") {
-                val availableStyles = SymbolStyle.stylesFor(state.filter.iconSet)
-                val isScrollable = availableStyles.size > 3
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .then(if (isScrollable) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
-                        .padding(horizontal = 4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
-                ) {
-                    availableStyles.forEachIndexed { index, style ->
-                        val selectedStyle = state.filter.style == style
-                        ToggleButton(
-                            checked = selectedStyle,
-                            onCheckedChange = {
-                                if (!selectedStyle) {
-                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                    viewModel.setStyle(style)
-                                }
-                            },
-                            modifier = Modifier
-                                .then(if (!isScrollable) Modifier.weight(1f) else Modifier)
-                                .semantics { role = Role.RadioButton },
-                            shapes = when (index) {
-                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
-                                availableStyles.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
-                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
-                            },
-                        ) {
-                            Text(
-                                text = style.displayName,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    }
-                }
-            }
 
             // Icon font download banner if needed
             if (state.symbolStatus is SymbolFontStatus.Downloading || state.symbolStatus is SymbolFontStatus.Error) {
@@ -304,11 +260,18 @@ fun IconsScreen(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween,
                     ) {
-                        // Left: Icon set selector + live count
+                        // Left: Grouped Icon Set + Style selector + live count
                         Row(
+                            modifier = Modifier.weight(1f, fill = false),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            val setShortName = if (state.filter.iconSet == IconSet.MATERIAL_SYMBOLS) {
+                                "Symbols"
+                            } else {
+                                "Icons"
+                            }
+                            val availableStyles = SymbolStyle.stylesFor(state.filter.iconSet)
                             Box {
                                 Row(
                                     modifier = Modifier
@@ -319,16 +282,11 @@ fun IconsScreen(
                                     horizontalArrangement = Arrangement.spacedBy(2.dp),
                                 ) {
                                     Text(
-                                        text = stringResource(
-                                            if (state.filter.iconSet == IconSet.MATERIAL_SYMBOLS) {
-                                                R.string.icon_set_symbols
-                                            } else {
-                                                R.string.icon_set_icons
-                                            },
-                                        ),
+                                        text = "$setShortName · ${state.filter.style.displayName}",
                                         style = MaterialTheme.typography.titleSmall,
                                         color = MaterialTheme.colorScheme.onSurface,
                                         maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
                                     )
                                     Icon(
                                         imageVector = Icons.Rounded.KeyboardArrowDown,
@@ -341,6 +299,12 @@ fun IconsScreen(
                                     expanded = showIconSetMenu,
                                     onDismissRequest = { showIconSetMenu = false },
                                 ) {
+                                    Text(
+                                        text = stringResource(R.string.icon_menu_set),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
                                     IconSet.entries.forEach { set ->
                                         val active = state.filter.iconSet == set
                                         DropdownMenuItem(
@@ -368,8 +332,45 @@ fun IconsScreen(
                                                 null
                                             },
                                             onClick = {
+                                                if (!active) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    viewModel.setIconSet(set)
+                                                }
+                                            },
+                                        )
+                                    }
+                                    HorizontalDivider(
+                                        modifier = Modifier.padding(vertical = 4.dp),
+                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.icon_menu_style),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                                    )
+                                    availableStyles.forEach { style ->
+                                        val active = state.filter.style == style
+                                        DropdownMenuItem(
+                                            text = { Text(style.displayName) },
+                                            trailingIcon = if (active) {
+                                                {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Check,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(18.dp),
+                                                    )
+                                                }
+                                            } else {
+                                                null
+                                            },
+                                            onClick = {
+                                                if (!active) {
+                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                    viewModel.setStyle(style)
+                                                }
                                                 showIconSetMenu = false
-                                                viewModel.setIconSet(set)
                                             },
                                         )
                                     }

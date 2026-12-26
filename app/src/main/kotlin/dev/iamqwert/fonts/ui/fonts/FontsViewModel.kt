@@ -20,9 +20,11 @@ import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
 import dev.iamqwert.fonts.data.repository.BagRepository
 import dev.iamqwert.fonts.data.repository.FontsCatalogSource
+import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.repository.FontsRepository
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.FileExporter
+import dev.iamqwert.fonts.ui.components.SearchSuggestion
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -59,6 +61,7 @@ data class FontsUiState(
     val compare: FontCompareState = FontCompareState(),
     val compareItems: List<FontFamilyItem> = emptyList(),
     val notoFamilies: List<FontFamilyItem> = emptyList(),
+    val searchSuggestions: List<SearchSuggestion> = emptyList(),
 )
 
 class FontsViewModel internal constructor(
@@ -175,6 +178,7 @@ class FontsViewModel internal constructor(
         val notoFamilies = catalog.families
             .filter(NotoCatalog::isNotoFamily)
             .sortedBy { it.defaultSort }
+        val suggestions = buildSearchSuggestions(catalog.families, categories, f.query)
 
         FontsUiState(
             filter = f,
@@ -193,6 +197,7 @@ class FontsViewModel internal constructor(
             compare = compare,
             compareItems = resolvedCompare,
             notoFamilies = notoFamilies,
+            searchSuggestions = suggestions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontsUiState())
 
@@ -436,5 +441,81 @@ class FontsViewModel internal constructor(
 
     companion object {
         const val MAX_COMPARE_FONTS = 4
+        private const val MAX_SUGGESTIONS = 6
+
+        internal fun buildSearchSuggestions(
+            families: List<FontFamilyItem>,
+            categories: List<String>,
+            rawQuery: String,
+        ): List<SearchSuggestion> {
+            val q = rawQuery.trim().lowercase()
+            if (q.isEmpty()) return emptyList()
+
+            val byPopularity = families.sortedBy { it.popularity }
+            val results = ArrayList<SearchSuggestion>(MAX_SUGGESTIONS)
+            val seenQueries = HashSet<String>()
+
+            fun tryAdd(suggestion: SearchSuggestion): Boolean {
+                val key = suggestion.query.lowercase()
+                if (key == q || !seenQueries.add(key)) return false
+                results.add(suggestion)
+                return results.size >= MAX_SUGGESTIONS
+            }
+
+            // 1. Font family prefix matches
+            for (fam in byPopularity) {
+                if (fam.label.lowercase().startsWith(q) || fam.family.lowercase().startsWith(q)) {
+                    if (tryAdd(SearchSuggestion(query = fam.family, label = fam.label, subtitle = fam.category))) {
+                        return results
+                    }
+                }
+            }
+
+            // 2. Font family word-start matches (e.g. "mono" -> "JetBrains Mono")
+            for (fam in byPopularity) {
+                val words = fam.label.lowercase().split(' ', '-', '_')
+                if (words.drop(1).any { it.startsWith(q) }) {
+                    if (tryAdd(SearchSuggestion(query = fam.family, label = fam.label, subtitle = fam.category))) {
+                        return results
+                    }
+                }
+            }
+
+            // 3. Designer prefix / word matches
+            val matchedDesigners = LinkedHashSet<String>()
+            for (fam in byPopularity) {
+                for (designer in fam.designers) {
+                    val lower = designer.lowercase()
+                    if (lower.startsWith(q) || lower.split(' ').any { it.startsWith(q) }) {
+                        matchedDesigners.add(designer)
+                    }
+                }
+            }
+            for (designer in matchedDesigners) {
+                if (tryAdd(SearchSuggestion(query = designer, label = designer, subtitleRes = R.string.designers))) {
+                    return results
+                }
+            }
+
+            // 4. Category prefix matches
+            for (category in categories) {
+                if (category.lowercase().startsWith(q)) {
+                    if (tryAdd(SearchSuggestion(query = category, label = category, subtitleRes = R.string.category))) {
+                        return results
+                    }
+                }
+            }
+
+            // 5. Font family substring fallback
+            for (fam in byPopularity) {
+                if (fam.label.lowercase().contains(q) || fam.family.lowercase().contains(q)) {
+                    if (tryAdd(SearchSuggestion(query = fam.family, label = fam.label, subtitle = fam.category))) {
+                        return results
+                    }
+                }
+            }
+
+            return results
+        }
     }
 }
