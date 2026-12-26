@@ -51,7 +51,6 @@ import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.Badge
 import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -59,9 +58,9 @@ import androidx.compose.material3.FilledTonalIconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -84,6 +83,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -220,7 +220,7 @@ fun FontsScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
 
-            // Filters + Compare buttons + compact view mode cycle button
+            // Borderless tonal Filters + Compare + Noto pills + compact view mode cycle button
             item(span = { GridItemSpan(maxLineSpan) }, key = "controls") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -231,46 +231,30 @@ fun FontsScreen(
                         modifier = Modifier
                             .weight(1f)
                             .horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        OutlinedButton(
+                        ControlActionPill(
+                            icon = Icons.Rounded.FilterList,
+                            label = stringResource(R.string.filter),
+                            badgeCount = activeFilterCount,
+                            active = activeFilterCount > 0,
                             onClick = { viewModel.setFiltersSheetVisible(true) },
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Rounded.FilterList, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.filter), maxLines = 1)
-                            if (activeFilterCount > 0) {
-                                Spacer(Modifier.size(6.dp))
-                                Badge { Text(activeFilterCount.toString()) }
-                            }
-                        }
-                        OutlinedButton(
+                        )
+                        ControlActionPill(
+                            icon = Icons.AutoMirrored.Rounded.CompareArrows,
+                            label = stringResource(R.string.compare_fonts),
+                            badgeCount = state.compare.familyNames.size,
+                            active = state.compare.familyNames.isNotEmpty(),
                             onClick = onOpenCompare,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.AutoMirrored.Rounded.CompareArrows, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(6.dp))
-                            Text(stringResource(R.string.compare_fonts), maxLines = 1)
-                            if (state.compare.familyNames.isNotEmpty()) {
-                                Spacer(Modifier.size(6.dp))
-                                Badge { Text(state.compare.familyNames.size.toString()) }
-                            }
-                        }
-                        OutlinedButton(
+                        )
+                        ControlActionPill(
+                            icon = Icons.Rounded.Translate,
+                            label = "Noto",
                             onClick = onOpenNoto,
-                            shape = CircleShape,
-                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
-                        ) {
-                            Icon(Icons.Rounded.Translate, contentDescription = null, modifier = Modifier.size(18.dp))
-                            Spacer(Modifier.size(6.dp))
-                            Text("Noto", maxLines = 1)
-                        }
+                        )
                     }
-                    Spacer(Modifier.size(8.dp))
+                    Spacer(Modifier.size(6.dp))
 
                     val (viewIcon, viewDesc, nextMode) = when (state.filter.viewMode) {
                         FontViewMode.PREVIEW -> Triple(Icons.Rounded.Image, R.string.view_preview, FontViewMode.GRID)
@@ -279,7 +263,11 @@ fun FontsScreen(
                     }
                     FilledTonalIconButton(
                         onClick = { viewModel.setViewMode(nextMode) },
-                        modifier = Modifier.size(40.dp),
+                        colors = IconButtonDefaults.filledTonalIconButtonColors(
+                            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        ),
+                        modifier = Modifier.size(38.dp),
                     ) {
                         Icon(
                             imageVector = viewIcon,
@@ -682,6 +670,71 @@ fun FontsScreen(
             onClearAll = viewModel::clearFilters,
             onDismiss = { viewModel.setFiltersSheetVisible(false) },
         )
+    }
+}
+
+@Composable
+private fun ControlActionPill(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    badgeCount: Int = 0,
+    active: Boolean = false,
+) {
+    val containerColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            MaterialTheme.colorScheme.surfaceContainerHigh
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "controlPillBg",
+    )
+    val contentColor by animateColorAsState(
+        targetValue = if (active) {
+            MaterialTheme.colorScheme.onSecondaryContainer
+        } else {
+            MaterialTheme.colorScheme.onSurface
+        },
+        animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+        label = "controlPillFg",
+    )
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = containerColor,
+        contentColor = contentColor,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = icon,
+                contentDescription = null,
+                tint = if (active) contentColor else MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(16.dp),
+            )
+            Text(
+                text = label,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = 1,
+            )
+            if (badgeCount > 0) {
+                Surface(
+                    shape = CircleShape,
+                    color = MaterialTheme.colorScheme.primary,
+                    contentColor = MaterialTheme.colorScheme.onPrimary,
+                ) {
+                    Text(
+                        text = badgeCount.toString(),
+                        style = MaterialTheme.typography.labelSmall,
+                        modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                    )
+                }
+            }
+        }
     }
 }
 

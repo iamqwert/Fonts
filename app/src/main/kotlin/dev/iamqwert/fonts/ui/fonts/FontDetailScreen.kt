@@ -46,7 +46,6 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SuggestionChip
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -667,12 +666,14 @@ fun FontDetailScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             family.designers.forEach { designer ->
-                                SuggestionChip(
+                                MetadataTagPill(
+                                    label = designer,
                                     onClick = { onFilterByDesigner(designer) },
-                                    label = { Text(designer, style = MaterialTheme.typography.labelSmall) },
-                                    shape = CircleShape,
                                 )
                             }
                         }
@@ -683,17 +684,14 @@ fun FontDetailScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             family.tags.forEach { tagPath ->
-                                SuggestionChip(
+                                MetadataTagPill(
+                                    label = fontSemanticTagLabel(tagPath, isChinese),
                                     onClick = { onFilterByTag(tagPath) },
-                                    label = {
-                                        Text(
-                                            text = fontSemanticTagLabel(tagPath, isChinese),
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    },
-                                    shape = CircleShape,
                                 )
                             }
                         }
@@ -704,17 +702,14 @@ fun FontDetailScreen(
                             style = MaterialTheme.typography.labelMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
-                        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
                             family.subsets.forEach { sub ->
-                                SuggestionChip(
+                                MetadataTagPill(
+                                    label = subsetDisplayName(sub, isChinese),
                                     onClick = { onFilterBySubset(sub) },
-                                    label = {
-                                        Text(
-                                            text = subsetDisplayName(sub, isChinese),
-                                            style = MaterialTheme.typography.labelSmall,
-                                        )
-                                    },
-                                    shape = CircleShape,
                                 )
                             }
                         }
@@ -748,6 +743,27 @@ fun FontDetailScreen(
                 },
             )
         }
+    }
+}
+
+@Composable
+private fun MetadataTagPill(
+    label: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = CircleShape,
+        color = MaterialTheme.colorScheme.surfaceContainerHighest,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+    ) {
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+        )
     }
 }
 
