@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts
 
+import dev.iamqwert.fonts.data.local.IconCategoryLocalizer
 import dev.iamqwert.fonts.data.model.IconSet
 import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconsCatalogPayload
@@ -17,6 +18,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
@@ -155,5 +157,44 @@ class IconsViewModelTest {
         assertTrue(vm.uiState.value.searchSuggestions.isEmpty())
 
         collectJob.cancel()
+    }
+
+    @Test
+    fun categories_followActiveIconSetAndClearInvalidSelectionOnSwitch() = runTest {
+        val vm = createViewModel()
+        val collectJob = backgroundScope.launch(UnconfinedTestDispatcher(testScheduler)) {
+            vm.uiState.collect {}
+        }
+        advanceUntilIdle()
+
+        // Symbols includes both action and symbol-only design
+        assertEquals(listOf("action", "design"), vm.uiState.value.categories)
+        vm.setCategory("design")
+        assertEquals(listOf("brand_family"), vm.uiState.value.icons.map { it.name })
+
+        // Switching to Material Icons hides symbol-only categories and resets invalid selection
+        vm.setIconSet(IconSet.MATERIAL_ICONS)
+        assertEquals(listOf("action"), vm.uiState.value.categories)
+        assertNull(vm.uiState.value.filter.selectedCategory)
+        assertEquals(listOf("home", "search"), vm.uiState.value.icons.map { it.name })
+
+        // Shared category is preserved when switching back to Symbols
+        vm.setCategory("action")
+        vm.setIconSet(IconSet.MATERIAL_SYMBOLS)
+        assertEquals("action", vm.uiState.value.filter.selectedCategory)
+        assertEquals(listOf("home", "search"), vm.uiState.value.icons.map { it.name })
+
+        collectJob.cancel()
+    }
+
+    @Test
+    fun iconCategoryLocalizer_translatesKnownCategoriesInChineseAndPreservesEnglish() {
+        assertEquals("界面操作", IconCategoryLocalizer.localize("UI actions", isChinese = true))
+        assertEquals("影音", IconCategoryLocalizer.localize("Audio & Video", isChinese = true))
+        assertEquals("商务与支付", IconCategoryLocalizer.localize("Business & Payments", isChinese = true))
+        assertEquals("通讯", IconCategoryLocalizer.localize("Communicate", isChinese = true))
+        assertEquals("交通", IconCategoryLocalizer.localize("Transit", isChinese = true))
+        assertEquals("Android", IconCategoryLocalizer.localize("Android", isChinese = true))
+        assertEquals("UI actions", IconCategoryLocalizer.localize("UI actions", isChinese = false))
     }
 }

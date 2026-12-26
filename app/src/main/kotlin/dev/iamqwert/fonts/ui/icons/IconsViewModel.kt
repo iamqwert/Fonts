@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dev.iamqwert.fonts.data.cache.SymbolFontStatus
 import dev.iamqwert.fonts.data.cache.SymbolFontStatusSource
 import dev.iamqwert.fonts.data.cache.TypefaceCache
+import dev.iamqwert.fonts.data.local.IconCategoryLocalizer
 import dev.iamqwert.fonts.data.model.BagIconItem
 import dev.iamqwert.fonts.data.model.IconFilterState
 import dev.iamqwert.fonts.data.model.IconSet
@@ -108,18 +109,30 @@ class IconsViewModel internal constructor(
         },
     ) { f, (catalog, refreshing, baseline, statuses), (selIcon, selAxes, selSvg), (loadingSvg, axesOpen, bag, library) ->
         val q = f.query.trim().lowercase()
-        val filtered = catalog.icons.filter { icon ->
-            val setOk = when (f.iconSet) {
+        val setIcons = catalog.icons.filter { icon ->
+            when (f.iconSet) {
                 IconSet.MATERIAL_SYMBOLS -> icon.isMaterialSymbol
                 IconSet.MATERIAL_ICONS -> icon.isMaterialIcon
             }
-            val catOk = f.selectedCategory == null || icon.categories.contains(f.selectedCategory)
+        }
+        val activeCategorySet = buildSet {
+            setIcons.forEach { icon -> addAll(icon.categories) }
+        }
+        val availableCategories = catalog.categories.filter { it in activeCategorySet }
+        val effectiveCategory = f.selectedCategory?.takeIf { it in activeCategorySet }
+        val effectiveFilter = if (effectiveCategory == f.selectedCategory) {
+            f
+        } else {
+            f.copy(selectedCategory = null)
+        }
+        val filtered = setIcons.filter { icon ->
+            val catOk = effectiveCategory == null || icon.categories.contains(effectiveCategory)
             val queryOk = q.isEmpty() ||
                 icon.name.contains(q) ||
                 icon.displayTitle.lowercase().contains(q) ||
                 icon.tags.any { it.lowercase().contains(q) } ||
                 icon.codepointHex.lowercase().contains(q)
-            setOk && catOk && queryOk
+            catOk && queryOk
         }
         val sorted = when (f.sortOrder) {
             IconSortOrder.POPULAR -> filtered.sortedByDescending { it.popularity }
@@ -127,10 +140,10 @@ class IconsViewModel internal constructor(
         }
         val suggestions = buildSearchSuggestions(catalog.icons, f.iconSet, f.query)
         IconsUiState(
-            filter = f,
+            filter = effectiveFilter,
             icons = sorted,
-            totalCount = catalog.icons.size,
-            categories = catalog.categories,
+            totalCount = setIcons.size,
+            categories = availableCategories,
             isRefreshing = refreshing,
             isUsingBaseline = baseline,
             symbolStatus = statuses[f.style] ?: SymbolFontStatus.Idle,
@@ -158,7 +171,13 @@ class IconsViewModel internal constructor(
 
     fun setIconSet(iconSet: IconSet) {
         val newStyle = filter.value.style.mappedTo(iconSet)
-        filter.update { it.copy(iconSet = iconSet, style = newStyle) }
+        filter.update {
+            it.copy(
+                iconSet = iconSet,
+                style = newStyle,
+                selectedCategory = clearCategoryIfUnavailable(it.selectedCategory, iconSet),
+            )
+        }
         if (!newStyle.isVariable) {
             showAxesPanel.value = false
         }
@@ -171,12 +190,30 @@ class IconsViewModel internal constructor(
     }
 
     fun setStyle(style: SymbolStyle) {
-        filter.update { it.copy(iconSet = style.iconSet, style = style) }
+        filter.update {
+            it.copy(
+                iconSet = style.iconSet,
+                style = style,
+                selectedCategory = clearCategoryIfUnavailable(it.selectedCategory, style.iconSet),
+            )
+        }
         if (!style.isVariable) {
             showAxesPanel.value = false
         }
         ensureSymbolFont(style)
         selectedIcon.value?.let { fetchSvgFor(it, style, selectedIconAxes.value) }
+    }
+
+    private fun clearCategoryIfUnavailable(selectedCategory: String?, iconSet: IconSet): String? {
+        if (selectedCategory == null) return null
+        val existsInSet = iconsRepository.catalog.value.icons.any { icon ->
+            val inSet = when (iconSet) {
+                IconSet.MATERIAL_SYMBOLS -> icon.isMaterialSymbol
+                IconSet.MATERIAL_ICONS -> icon.isMaterialIcon
+            }
+            inSet && icon.categories.contains(selectedCategory)
+        }
+        return if (existsInSet) selectedCategory else null
     }
 
     fun setCategory(category: String?) {
@@ -381,7 +418,8 @@ class IconsViewModel internal constructor(
             // 1. Icon name / title prefix matches (most popular first)
             for (icon in setIcons) {
                 if (icon.name.startsWith(q) || icon.displayTitle.lowercase().startsWith(q)) {
-                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = icon.categories.firstOrNull()))) {
+                    val localizedCategory = icon.categories.firstOrNull()?.let { IconCategoryLocalizer.localize(it) }
+                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = localizedCategory))) {
                         return results
                     }
                 }
@@ -407,7 +445,8 @@ class IconsViewModel internal constructor(
             // 3. Icon word-boundary / substring matches
             for (icon in setIcons) {
                 if (icon.name.contains(q) || icon.displayTitle.lowercase().contains(q)) {
-                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = icon.categories.firstOrNull()))) {
+                    val localizedCategory = icon.categories.firstOrNull()?.let { IconCategoryLocalizer.localize(it) }
+                    if (tryAdd(SearchSuggestion(query = icon.name, label = icon.displayTitle, subtitle = localizedCategory))) {
                         return results
                     }
                 }

@@ -86,10 +86,10 @@
     <string name="specimen">字样</string>
     <string name="type_tester">排版测试</string>
     <string name="metadata">字体信息</string>
-    <string name="axis_fill">填充 FILL</string>
-    <string name="axis_wght">字重 wght</string>
-    <string name="axis_grad">粗细微调 GRAD</string>
-    <string name="axis_opsz">光学尺寸 opsz</string>
+    <string name="axis_fill">填充</string>
+    <string name="axis_wght">字重</string>
+    <string name="axis_grad">粗细微调</string>
+    <string name="axis_opsz">光学尺寸</string>
     <string name="png_size">PNG 尺寸</string>
     <string name="png_color">PNG 颜色</string>
     <string name="no_results">未找到匹配结果</string>

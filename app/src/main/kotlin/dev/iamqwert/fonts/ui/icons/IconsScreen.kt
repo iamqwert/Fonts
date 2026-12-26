@@ -2,16 +2,19 @@ package dev.iamqwert.fonts.ui.icons
 
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -41,11 +44,8 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Tune
 import androidx.compose.material.icons.rounded.ViewAgenda
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -65,8 +65,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -74,9 +75,14 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.cache.SymbolFontStatus
+import dev.iamqwert.fonts.data.local.IconCategoryLocalizer
+import java.util.Locale
 import dev.iamqwert.fonts.data.model.IconSet
 import dev.iamqwert.fonts.data.model.IconSortOrder
 import dev.iamqwert.fonts.data.model.IconViewMode
@@ -104,6 +110,7 @@ fun IconsScreen(
 ) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
     val haptics = LocalHapticFeedback.current
+    val isChinese = remember { Locale.getDefault().language.equals("zh", ignoreCase = true) }
     val navBarBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
     val bottomClearance = if (isWideScreen) navBarBottom + 24.dp else navBarBottom + 96.dp
 
@@ -235,7 +242,7 @@ fun IconsScreen(
                     }
                     items(state.categories, key = { it }) { cat ->
                         CategoryTile(
-                            label = cat,
+                            label = IconCategoryLocalizer.localize(cat, isChinese),
                             selected = state.filter.selectedCategory == cat,
                             onClick = { viewModel.setCategory(cat) },
                         )
@@ -272,107 +279,117 @@ fun IconsScreen(
                                 "Icons"
                             }
                             val availableStyles = SymbolStyle.stylesFor(state.filter.iconSet)
+                            val chevronRotation by animateFloatAsState(
+                                targetValue = if (showIconSetMenu) 180f else 0f,
+                                animationSpec = spring(stiffness = Spring.StiffnessMediumLow),
+                                label = "icon_menu_chevron",
+                            )
                             Box {
-                                Row(
-                                    modifier = Modifier
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .clickable { showIconSetMenu = true }
-                                        .padding(horizontal = 6.dp, vertical = 6.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                Surface(
+                                    onClick = { showIconSetMenu = !showIconSetMenu },
+                                    shape = RoundedCornerShape(12.dp),
+                                    color = if (showIconSetMenu) {
+                                        MaterialTheme.colorScheme.secondaryContainer
+                                    } else {
+                                        MaterialTheme.colorScheme.surfaceContainerLow
+                                    },
                                 ) {
-                                    Text(
-                                        text = "$setShortName · ${state.filter.style.displayName}",
-                                        style = MaterialTheme.typography.titleSmall,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                    )
-                                    Icon(
-                                        imageVector = Icons.Rounded.KeyboardArrowDown,
-                                        contentDescription = null,
-                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.size(18.dp),
-                                    )
-                                }
-                                DropdownMenu(
-                                    expanded = showIconSetMenu,
-                                    onDismissRequest = { showIconSetMenu = false },
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.icon_menu_set),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                    IconSet.entries.forEach { set ->
-                                        val active = state.filter.iconSet == set
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
-                                                        if (set == IconSet.MATERIAL_SYMBOLS) {
-                                                            R.string.icon_set_symbols
-                                                        } else {
-                                                            R.string.icon_set_icons
-                                                        },
-                                                    ),
-                                                )
-                                            },
-                                            trailingIcon = if (active) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
+                                    Row(
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(2.dp),
+                                    ) {
+                                        Text(
+                                            text = "$setShortName · ${state.filter.style.displayName}",
+                                            style = MaterialTheme.typography.titleSmall,
+                                            color = if (showIconSetMenu) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
                                             } else {
-                                                null
+                                                MaterialTheme.colorScheme.onSurface
                                             },
-                                            onClick = {
-                                                if (!active) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    viewModel.setIconSet(set)
-                                                }
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        Icon(
+                                            imageVector = Icons.Rounded.KeyboardArrowDown,
+                                            contentDescription = null,
+                                            tint = if (showIconSetMenu) {
+                                                MaterialTheme.colorScheme.onSecondaryContainer
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant
                                             },
+                                            modifier = Modifier
+                                                .size(18.dp)
+                                                .rotate(chevronRotation),
                                         )
                                     }
-                                    HorizontalDivider(
-                                        modifier = Modifier.padding(vertical = 4.dp),
-                                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f),
-                                    )
-                                    Text(
-                                        text = stringResource(R.string.icon_menu_style),
-                                        style = MaterialTheme.typography.labelSmall,
-                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    )
-                                    availableStyles.forEach { style ->
-                                        val active = state.filter.style == style
-                                        DropdownMenuItem(
-                                            text = { Text(style.displayName) },
-                                            trailingIcon = if (active) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp),
+                                }
+                                if (showIconSetMenu) {
+                                    val menuOffsetPx = with(LocalDensity.current) { 42.dp.roundToPx() }
+                                    Popup(
+                                        alignment = Alignment.TopStart,
+                                        offset = IntOffset(0, menuOffsetPx),
+                                        onDismissRequest = { showIconSetMenu = false },
+                                        properties = PopupProperties(focusable = true),
+                                    ) {
+                                        Column(
+                                            modifier = Modifier.width(216.dp),
+                                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                                        ) {
+                                            ExpressiveMenuCard(
+                                                shape = RoundedCornerShape(
+                                                    topStart = 20.dp,
+                                                    topEnd = 20.dp,
+                                                    bottomStart = 8.dp,
+                                                    bottomEnd = 8.dp,
+                                                ),
+                                            ) {
+                                                ExpressiveMenuSectionHeader(stringResource(R.string.icon_menu_set))
+                                                IconSet.entries.forEach { set ->
+                                                    val active = state.filter.iconSet == set
+                                                    ExpressiveMenuItem(
+                                                        label = stringResource(
+                                                            if (set == IconSet.MATERIAL_SYMBOLS) {
+                                                                R.string.icon_set_symbols
+                                                            } else {
+                                                                R.string.icon_set_icons
+                                                            },
+                                                        ),
+                                                        selected = active,
+                                                        onClick = {
+                                                            if (!active) {
+                                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                viewModel.setIconSet(set)
+                                                            }
+                                                        },
                                                     )
                                                 }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = {
-                                                if (!active) {
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                    viewModel.setStyle(style)
+                                            }
+                                            ExpressiveMenuCard(
+                                                shape = RoundedCornerShape(
+                                                    topStart = 8.dp,
+                                                    topEnd = 8.dp,
+                                                    bottomStart = 20.dp,
+                                                    bottomEnd = 20.dp,
+                                                ),
+                                            ) {
+                                                ExpressiveMenuSectionHeader(stringResource(R.string.icon_menu_style))
+                                                availableStyles.forEach { style ->
+                                                    val active = state.filter.style == style
+                                                    ExpressiveMenuItem(
+                                                        label = style.displayName,
+                                                        selected = active,
+                                                        onClick = {
+                                                            if (!active) {
+                                                                haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                                viewModel.setStyle(style)
+                                                            }
+                                                            showIconSetMenu = false
+                                                        },
+                                                    )
                                                 }
-                                                showIconSetMenu = false
-                                            },
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -402,44 +419,42 @@ fun IconsScreen(
                                 UtilityIconTile(
                                     icon = Icons.AutoMirrored.Rounded.Sort,
                                     contentDescription = stringResource(R.string.sort),
-                                    active = isNameSort,
-                                    onClick = { showSortMenu = true },
+                                    active = isNameSort || showSortMenu,
+                                    onClick = { showSortMenu = !showSortMenu },
                                 )
-                                DropdownMenu(
-                                    expanded = showSortMenu,
-                                    onDismissRequest = { showSortMenu = false },
-                                ) {
-                                    IconSortOrder.entries.forEach { order ->
-                                        val active = state.filter.sortOrder == order
-                                        DropdownMenuItem(
-                                            text = {
-                                                Text(
-                                                    stringResource(
+                                if (showSortMenu) {
+                                    val sortMenuOffsetPx = with(LocalDensity.current) { 42.dp.roundToPx() }
+                                    Popup(
+                                        alignment = Alignment.TopEnd,
+                                        offset = IntOffset(0, sortMenuOffsetPx),
+                                        onDismissRequest = { showSortMenu = false },
+                                        properties = PopupProperties(focusable = true),
+                                    ) {
+                                        ExpressiveMenuCard(
+                                            shape = RoundedCornerShape(20.dp),
+                                            modifier = Modifier.width(168.dp),
+                                        ) {
+                                            IconSortOrder.entries.forEach { order ->
+                                                val active = state.filter.sortOrder == order
+                                                ExpressiveMenuItem(
+                                                    label = stringResource(
                                                         if (order == IconSortOrder.POPULAR) {
                                                             R.string.icon_sort_popular
                                                         } else {
                                                             R.string.icon_sort_name
                                                         },
                                                     ),
+                                                    selected = active,
+                                                    onClick = {
+                                                        if (!active) {
+                                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                                            viewModel.setSortOrder(order)
+                                                        }
+                                                        showSortMenu = false
+                                                    },
                                                 )
-                                            },
-                                            trailingIcon = if (active) {
-                                                {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Check,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(18.dp),
-                                                    )
-                                                }
-                                            } else {
-                                                null
-                                            },
-                                            onClick = {
-                                                showSortMenu = false
-                                                viewModel.setSortOrder(order)
-                                            },
-                                        )
+                                            }
+                                        }
                                     }
                                 }
                             }
@@ -979,6 +994,85 @@ private fun ListIconRow(
                     contentDescription = null,
                     tint = MaterialTheme.colorScheme.primary,
                     modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExpressiveMenuCard(
+    shape: Shape,
+    modifier: Modifier = Modifier.fillMaxWidth(),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    Surface(
+        modifier = modifier,
+        shape = shape,
+        color = MaterialTheme.colorScheme.surfaceContainerHigh,
+        tonalElevation = 4.dp,
+        shadowElevation = 8.dp,
+    ) {
+        Column(
+            modifier = Modifier.padding(6.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun ExpressiveMenuSectionHeader(text: String) {
+    Text(
+        text = text,
+        style = MaterialTheme.typography.labelSmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+    )
+}
+
+@Composable
+private fun ExpressiveMenuItem(
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    Surface(
+        onClick = onClick,
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) {
+            MaterialTheme.colorScheme.secondaryContainer
+        } else {
+            Color.Transparent
+        },
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (selected) {
+                    MaterialTheme.colorScheme.onSecondaryContainer
+                } else {
+                    MaterialTheme.colorScheme.onSurface
+                },
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            if (selected) {
+                Icon(
+                    imageVector = Icons.Rounded.Check,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.size(18.dp),
                 )
             }
         }
