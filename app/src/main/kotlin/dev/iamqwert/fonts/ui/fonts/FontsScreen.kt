@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts.ui.fonts
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -52,7 +54,6 @@ import androidx.compose.material3.InputChip
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.SheetValue
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
@@ -76,6 +77,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
@@ -97,6 +99,7 @@ import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.FontPreviewText
 import dev.iamqwert.fonts.ui.components.TopSearchHeader
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
+import java.util.Locale
 import kotlin.math.roundToInt
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
@@ -355,15 +358,44 @@ fun FontsScreen(
                     ) {
                         var isPreviewFocused by remember { mutableStateOf(false) }
                         ClearFocusOnImeDismissEffect(isFocused = isPreviewFocused)
-                        OutlinedTextField(
-                            state = previewTextState,
-                            placeholder = { Text(stringResource(R.string.preview_text_hint)) },
-                            lineLimits = TextFieldLineLimits.SingleLine,
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(16.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .onFocusChanged { isPreviewFocused = it.isFocused },
-                        )
+                            color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                            border = if (isPreviewFocused) {
+                                BorderStroke(1.5.dp, MaterialTheme.colorScheme.primary)
+                            } else {
+                                null
+                            },
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                                contentAlignment = Alignment.CenterStart,
+                            ) {
+                                if (previewTextState.text.isEmpty()) {
+                                    Text(
+                                        text = stringResource(R.string.preview_text_hint),
+                                        style = MaterialTheme.typography.bodyLarge,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.8f),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                BasicTextField(
+                                    state = previewTextState,
+                                    lineLimits = TextFieldLineLimits.SingleLine,
+                                    textStyle = MaterialTheme.typography.bodyLarge.copy(
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                    ),
+                                    cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .onFocusChanged { isPreviewFocused = it.isFocused },
+                                )
+                            }
+                        }
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -519,32 +551,42 @@ private fun FontPreviewCard(
                 .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.Top,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
                     Text(
                         text = family.label,
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.sharedFontTitle(family.family),
+                        modifier = Modifier
+                            .weight(1f)
+                            .sharedFontTitle(family.family),
                     )
-                    if (family.designers.isNotEmpty()) {
-                        Text(
-                            text = family.designers.joinToString(", "),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
+                    IconButton(onClick = onToggleCompare, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
+                            contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
+                            tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                    }
+                    IconButton(onClick = onToggleBag, modifier = Modifier.size(34.dp)) {
+                        Icon(
+                            imageVector = if (inBag) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
+                            contentDescription = stringResource(R.string.add_to_bag),
+                            tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
                         )
                     }
                 }
                 Row(
+                    modifier = Modifier.fillMaxWidth(),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     val metaBadge = if (family.isVariable) {
                         "VF · ${family.axes.size}"
@@ -567,23 +609,17 @@ private fun FontPreviewCard(
                             } else {
                                 MaterialTheme.colorScheme.onSurfaceVariant
                             },
-                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
                         )
                     }
-                    IconButton(onClick = onToggleCompare, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            imageVector = Icons.AutoMirrored.Rounded.CompareArrows,
-                            contentDescription = stringResource(if (inCompare) R.string.compare_remove else R.string.compare_add),
-                            tint = if (inCompare) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                    IconButton(onClick = onToggleBag, modifier = Modifier.size(34.dp)) {
-                        Icon(
-                            imageVector = if (inBag) Icons.Rounded.BookmarkAdded else Icons.Rounded.BookmarkAdd,
-                            contentDescription = stringResource(R.string.add_to_bag),
-                            tint = if (inBag) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.size(20.dp),
+                    if (family.designers.isNotEmpty()) {
+                        Text(
+                            text = family.designers.joinToString(", "),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
                         )
                     }
                 }
@@ -855,7 +891,7 @@ private fun FontFiltersSheet(
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(20.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                color = MaterialTheme.colorScheme.surfaceContainer,
             ) {
                 Column(
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 12.dp),
@@ -909,11 +945,12 @@ private fun FontFiltersSheet(
                             value = state.filter.minStyles.toFloat(),
                             onValueChange = { onMinStylesChange(it.roundToInt()) },
                             valueRange = 1f..18f,
-                            steps = 16,
                         )
                     }
                 }
             }
+
+            val isChinese = Locale.getDefault().language.equals("zh", ignoreCase = true)
 
             // Classification (Category)
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -921,7 +958,7 @@ private fun FontFiltersSheet(
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     state.availableCategories.forEach { cat ->
                         FilterTile(
-                            label = cat,
+                            label = fontCategoryLabel(cat, isChinese),
                             selected = state.filter.selectedCategories.contains(cat),
                             onClick = { onToggleCategory(cat) },
                         )
@@ -936,7 +973,7 @@ private fun FontFiltersSheet(
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         state.availableStrokes.forEach { stroke ->
                             FilterTile(
-                                label = stroke,
+                                label = fontStrokeLabel(stroke, isChinese),
                                 selected = state.filter.selectedStrokes.contains(stroke),
                                 onClick = { onToggleStroke(stroke) },
                             )
@@ -1025,7 +1062,12 @@ private fun FilterTile(
         color = if (selected) {
             MaterialTheme.colorScheme.secondaryContainer
         } else {
-            MaterialTheme.colorScheme.surfaceContainerLow
+            MaterialTheme.colorScheme.surfaceContainer
+        },
+        border = if (selected) {
+            null
+        } else {
+            BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f))
         },
     ) {
         Text(
@@ -1040,6 +1082,28 @@ private fun FilterTile(
             maxLines = 1,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp),
         )
+    }
+}
+
+private fun fontCategoryLabel(category: String, isChinese: Boolean): String {
+    if (!isChinese) return category
+    return when (category.trim().lowercase(Locale.US)) {
+        "sans serif" -> "无衬线"
+        "serif" -> "衬线"
+        "display" -> "展示"
+        "handwriting" -> "手写"
+        "monospace" -> "等宽"
+        else -> category
+    }
+}
+
+private fun fontStrokeLabel(stroke: String, isChinese: Boolean): String {
+    if (!isChinese) return stroke
+    return when (stroke.trim().lowercase(Locale.US)) {
+        "sans serif" -> "无衬线笔画"
+        "serif" -> "衬线笔画"
+        "slab serif" -> "粗衬线"
+        else -> stroke
     }
 }
 

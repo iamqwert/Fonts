@@ -715,12 +715,13 @@ fun SymbolAxesPanel(
     onChange: (SymbolAxes) -> Unit,
     onReset: () -> Unit,
     onChangeFinished: () -> Unit = {},
+    containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
     modifier: Modifier = Modifier,
 ) {
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = RoundedCornerShape(24.dp),
-        color = MaterialTheme.colorScheme.surfaceContainerLow,
+        color = containerColor,
     ) {
         Column(
             modifier = Modifier.padding(16.dp),

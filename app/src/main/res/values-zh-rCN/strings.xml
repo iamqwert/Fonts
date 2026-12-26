@@ -160,7 +160,7 @@
     <string name="history_type_icon">图标</string>
 
     <string name="tab_knowledge">知识</string>
-    <string name="search_knowledge">搜索排版指南、术语与 FAQ</string>
+    <string name="search_knowledge">搜索指南与术语</string>
     <string name="knowledge_tab_guides">排版指南</string>
     <string name="knowledge_tab_glossary">术语表</string>
     <string name="knowledge_tab_faq">常见问题</string>

@@ -444,7 +444,7 @@ fun IconDetailContent(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(20.dp),
-            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            color = MaterialTheme.colorScheme.surfaceContainer,
         ) {
             Column(
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp),
@@ -524,6 +524,7 @@ fun IconDetailContent(
                 onChange = onAxesChange,
                 onReset = onResetAxes,
                 onChangeFinished = onAxesFinished,
+                containerColor = MaterialTheme.colorScheme.surfaceContainer,
             )
         }
         }
