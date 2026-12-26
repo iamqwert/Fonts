@@ -57,7 +57,7 @@ fun StorageAboutDialog(
             context.packageManager
                 .getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
                 .versionName
-        }.getOrNull().orEmpty().ifBlank { "1.0.0" }
+        }.getOrNull().orEmpty().ifBlank { "1.1.0" }
     }
 
     var breakdown by remember { mutableStateOf(CacheSizeBreakdown()) }

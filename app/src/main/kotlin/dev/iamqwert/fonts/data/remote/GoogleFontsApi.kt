@@ -8,7 +8,10 @@ import dev.iamqwert.fonts.data.model.IconsCatalogPayload
 import dev.iamqwert.fonts.data.model.SymbolAxes
 import dev.iamqwert.fonts.data.model.SymbolIconItem
 import dev.iamqwert.fonts.data.model.SymbolStyle
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -255,16 +258,16 @@ class GoogleFontsApi(
             val axisSeg = axes.toStaticSvgAxisSegment()
             val sizePx = axes.nearestStaticOpsz()
             val url = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/$axisSeg/${sizePx}px.svg"
-            runCatching { getString(url) }.getOrElse {
+            runCatchingCancellable { getString(url) }.getOrElse {
                 // Fallback to default 24px if a rare axis combination isn't pre-rendered
                 val fallbackUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
                 getString(fallbackUrl)
             }
         } else {
             val primaryUrl = "https://fonts.gstatic.com/s/i/${style.gstaticSegment}/$iconName/v${version.coerceAtLeast(1)}/24px.svg"
-            runCatching { getString(primaryUrl) }.getOrElse {
+            runCatchingCancellable { getString(primaryUrl) }.getOrElse {
                 val shortTermUrl = "https://fonts.gstatic.com/s/i/short-term/release/${style.gstaticSegment}/$iconName/default/24px.svg"
-                runCatching { getString(shortTermUrl) }.getOrElse {
+                runCatchingCancellable { getString(shortTermUrl) }.getOrElse {
                     getString("https://fonts.gstatic.com/s/i/${style.gstaticSegment}/$iconName/v1/24px.svg")
                 }
             }
@@ -286,6 +289,7 @@ class GoogleFontsApi(
                     val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                     var totalBytes = 0L
                     while (true) {
+                        currentCoroutineContext().ensureActive()
                         val read = input.read(buffer)
                         if (read < 0) break
                         totalBytes += read
@@ -303,10 +307,21 @@ class GoogleFontsApi(
                 tmp.delete()
                 false
             }
+        } catch (e: CancellationException) {
+            tmp.delete()
+            throw e
         } catch (_: Exception) {
             tmp.delete()
             false
         }
+    }
+
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Result.failure(t)
     }
 
     private fun getString(url: String, userAgent: String? = null): String {

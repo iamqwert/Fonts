@@ -68,6 +68,7 @@ class IconsViewModelTest {
             symbolFontStatusSource = FakeSymbolFontStatusSource(),
             bagRepository = BagRepository(prefs),
             libraryRepository = LibraryRepository(prefs),
+            computationDispatcher = mainDispatcherRule.dispatcher,
         )
     }
 

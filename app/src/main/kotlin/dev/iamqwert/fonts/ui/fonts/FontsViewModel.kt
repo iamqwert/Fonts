@@ -25,6 +25,8 @@ import dev.iamqwert.fonts.data.repository.FontsRepository
 import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.SearchSuggestion
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -32,6 +34,8 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -70,6 +74,7 @@ class FontsViewModel internal constructor(
     private val libraryRepository: LibraryRepository,
     private val preferencesStore: PreferencesDataSource,
     private val typefaceCacheProvider: (() -> TypefaceCache)? = null,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     constructor(
         fontsRepository: FontsRepository,
@@ -82,6 +87,7 @@ class FontsViewModel internal constructor(
         libraryRepository = libraryRepository,
         preferencesStore = preferencesStore,
         typefaceCacheProvider = { fontsRepository.typefaceCache },
+        computationDispatcher = Dispatchers.Default,
     )
 
     val typefaceCache: TypefaceCache get() = checkNotNull(typefaceCacheProvider).invoke()
@@ -100,15 +106,48 @@ class FontsViewModel internal constructor(
         UserQuad(base, sheet, bag, library)
     }
 
-    val uiState: StateFlow<FontsUiState> = combine(
+    private val catalogDerivedFlow = fontsRepository.catalog.map { catalog ->
+        val categories = catalog.families.map { it.category }.distinct().sorted()
+        val strokes = catalog.families.map { it.stroke }.filter { it.isNotBlank() }.distinct().sorted()
+            .ifEmpty { listOf("Sans Serif", "Serif", "Slab Serif") }
+        val registryMap = catalog.axisRegistry.associateBy { it.tag }
+        val axisFrequency = catalog.families
+            .flatMap { it.axes }
+            .groupingBy { it.tag }
+            .eachCount()
+        val topAxes = axisFrequency.entries
+            .sortedByDescending { it.value }
+            .take(12)
+            .map { (tag, _) ->
+                registryMap[tag] ?: AxisRegistryEntry(
+                    tag = tag,
+                    displayName = tag,
+                    min = 0f,
+                    max = 100f,
+                    defaultValue = 0f,
+                )
+            }
+        val familyByName = catalog.families.associateBy { it.family }
+        val notoFamilies = catalog.families
+            .filter(NotoCatalog::isNotoFamily)
+            .sortedBy { it.defaultSort }
+        CatalogDerived(
+            families = catalog.families,
+            categories = categories,
+            strokes = strokes,
+            topAxes = topAxes,
+            registryMap = registryMap,
+            familyByName = familyByName,
+            notoFamilies = notoFamilies,
+        )
+    }
+
+    private val filteredFontsFlow = combine(
         filter,
-        fontsRepository.catalog,
-        fontsRepository.isRefreshing,
-        userStateFlow,
-        compareState,
-    ) { f, catalog, refreshing, (isBaseline, sheet, bag, library), compare ->
+        catalogDerivedFlow,
+    ) { f, derived ->
         val q = f.query.trim().lowercase()
-        val filtered = catalog.families.filter { fam ->
+        val filtered = derived.families.filter { fam ->
             val qOk = q.isEmpty() ||
                 fam.family.lowercase().contains(q) ||
                 fam.designers.any { it.lowercase().contains(q) } ||
@@ -132,63 +171,32 @@ class FontsViewModel internal constructor(
             FontSortOrder.NEWEST -> filtered.sortedByDescending { it.dateAdded }
             FontSortOrder.ALPHA -> filtered.sortedBy { it.label.lowercase() }
         }
-
-        val categories = catalog.families.map { it.category }.distinct().sorted()
-        val strokes = catalog.families.map { it.stroke }.filter { it.isNotBlank() }.distinct().sorted()
-            .ifEmpty { listOf("Sans Serif", "Serif", "Slab Serif") }
-
-        val registryMap = catalog.axisRegistry.associateBy { it.tag }
-        val axisFrequency = catalog.families
-            .flatMap { it.axes }
-            .groupingBy { it.tag }
-            .eachCount()
-        val topAxes = axisFrequency.entries
-            .sortedByDescending { it.value }
-            .take(12)
-            .map { (tag, _) ->
-                registryMap[tag] ?: AxisRegistryEntry(
-                    tag = tag,
-                    displayName = tag,
-                    min = 0f,
-                    max = 100f,
-                    defaultValue = 0f,
-                )
-            }
-
-        val subsets = listOf(
-            "latin",
-            "latin-ext",
-            "chinese-simplified",
-            "chinese-traditional",
-            "japanese",
-            "korean",
-            "cyrillic",
-            "greek",
-            "arabic",
-            "hebrew",
-            "devanagari",
-            "thai",
-            "vietnamese",
-            "bengali",
-            "tamil",
-        )
-
-        val familyByName = catalog.families.associateBy { it.family }
-        val resolvedCompare = compare.familyNames.mapNotNull { familyByName[it] }
-        val notoFamilies = catalog.families
-            .filter(NotoCatalog::isNotoFamily)
-            .sortedBy { it.defaultSort }
-        val suggestions = buildSearchSuggestions(catalog.families, categories, f.query)
-
-        FontsUiState(
+        val suggestions = buildSearchSuggestions(derived.families, derived.categories, f.query)
+        FilteredFonts(
             filter = f,
             families = sorted,
-            totalCount = catalog.families.size,
-            availableCategories = categories,
-            availableStrokes = strokes,
-            availableAxes = topAxes,
-            availableSubsets = subsets,
-            axisRegistry = registryMap,
+            suggestions = suggestions,
+            derived = derived,
+        )
+    }.flowOn(computationDispatcher)
+
+    val uiState: StateFlow<FontsUiState> = combine(
+        filteredFontsFlow,
+        fontsRepository.isRefreshing,
+        userStateFlow,
+        compareState,
+    ) { filtered, refreshing, (isBaseline, sheet, bag, library), compare ->
+        val derived = filtered.derived
+        val resolvedCompare = compare.familyNames.mapNotNull { derived.familyByName[it] }
+        FontsUiState(
+            filter = filtered.filter,
+            families = filtered.families,
+            totalCount = derived.families.size,
+            availableCategories = derived.categories,
+            availableStrokes = derived.strokes,
+            availableAxes = derived.topAxes,
+            availableSubsets = SUPPORTED_SUBSETS,
+            axisRegistry = derived.registryMap,
             isRefreshing = refreshing,
             isUsingBaseline = isBaseline,
             showFiltersSheet = sheet,
@@ -196,8 +204,8 @@ class FontsViewModel internal constructor(
             library = library,
             compare = compare,
             compareItems = resolvedCompare,
-            notoFamilies = notoFamilies,
-            searchSuggestions = suggestions,
+            notoFamilies = derived.notoFamilies,
+            searchSuggestions = filtered.suggestions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), FontsUiState())
 
@@ -427,6 +435,23 @@ class FontsViewModel internal constructor(
 
     private data class UserQuad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
 
+    private data class CatalogDerived(
+        val families: List<FontFamilyItem>,
+        val categories: List<String>,
+        val strokes: List<String>,
+        val topAxes: List<AxisRegistryEntry>,
+        val registryMap: Map<String, AxisRegistryEntry>,
+        val familyByName: Map<String, FontFamilyItem>,
+        val notoFamilies: List<FontFamilyItem>,
+    )
+
+    private data class FilteredFonts(
+        val filter: FontFilterState,
+        val families: List<FontFamilyItem>,
+        val suggestions: List<SearchSuggestion>,
+        val derived: CatalogDerived,
+    )
+
     class Factory(
         private val fontsRepository: FontsRepository,
         private val bagRepository: BagRepository,
@@ -440,6 +465,23 @@ class FontsViewModel internal constructor(
     }
 
     companion object {
+        private val SUPPORTED_SUBSETS = listOf(
+            "latin",
+            "latin-ext",
+            "chinese-simplified",
+            "chinese-traditional",
+            "japanese",
+            "korean",
+            "cyrillic",
+            "greek",
+            "arabic",
+            "hebrew",
+            "devanagari",
+            "thai",
+            "vietnamese",
+            "bengali",
+            "tamil",
+        )
         const val MAX_COMPARE_FONTS = 4
         private const val MAX_SUGGESTIONS = 6
 

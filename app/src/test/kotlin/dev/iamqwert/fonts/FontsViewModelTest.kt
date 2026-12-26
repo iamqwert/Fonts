@@ -77,6 +77,7 @@ class FontsViewModelTest {
             bagRepository = BagRepository(prefs),
             libraryRepository = LibraryRepository(prefs),
             preferencesStore = prefs,
+            computationDispatcher = mainDispatcherRule.dispatcher,
         )
     }
 

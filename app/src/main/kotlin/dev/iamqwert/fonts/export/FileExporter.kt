@@ -13,6 +13,7 @@ import android.graphics.Typeface
 import android.os.Environment
 import android.provider.MediaStore
 import androidx.core.content.FileProvider
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
@@ -32,7 +33,7 @@ object FileExporter {
         bytes: ByteArray,
         subDir: String = "Fonts",
     ): Result<String> = withContext(Dispatchers.IO) {
-        runCatching {
+        runCatchingCancellable {
             val safeFileName = sanitizeFileName(fileName)
             val safeSubDir = sanitizeSubDir(subDir)
             val resolver = context.contentResolver
@@ -65,7 +66,7 @@ object FileExporter {
         fileName: String,
         mimeType: String,
         bytes: ByteArray,
-    ): Result<Unit> = runCatching {
+    ): Result<Unit> = runCatchingCancellable {
         val safeFileName = sanitizeFileName(fileName)
         val uri = withContext(Dispatchers.IO) {
             val dir = File(context.cacheDir, "exports").apply { mkdirs() }
@@ -91,6 +92,14 @@ object FileExporter {
         withContext(Dispatchers.Main) {
             context.startActivity(chooser)
         }
+    }
+
+    private inline fun <T> runCatchingCancellable(block: () -> T): Result<T> = try {
+        Result.success(block())
+    } catch (e: CancellationException) {
+        throw e
+    } catch (t: Throwable) {
+        Result.failure(t)
     }
 
     private fun pruneExportCache(dir: File) {

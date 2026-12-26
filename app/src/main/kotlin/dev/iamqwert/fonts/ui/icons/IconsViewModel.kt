@@ -28,10 +28,13 @@ import dev.iamqwert.fonts.data.repository.LibraryRepository
 import dev.iamqwert.fonts.export.CodeGenerators
 import dev.iamqwert.fonts.export.FileExporter
 import dev.iamqwert.fonts.ui.components.SearchSuggestion
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -61,6 +64,7 @@ class IconsViewModel internal constructor(
     private val bagRepository: BagRepository,
     private val libraryRepository: LibraryRepository,
     private val typefaceCacheProvider: (() -> TypefaceCache)? = null,
+    private val computationDispatcher: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     constructor(
         iconsRepository: IconsRepository,
@@ -72,6 +76,7 @@ class IconsViewModel internal constructor(
         bagRepository = bagRepository,
         libraryRepository = libraryRepository,
         typefaceCacheProvider = { iconsRepository.typefaceCache },
+        computationDispatcher = Dispatchers.Default,
     )
 
     val typefaceCache: TypefaceCache get() = checkNotNull(typefaceCacheProvider).invoke()
@@ -83,13 +88,12 @@ class IconsViewModel internal constructor(
     private val isLoadingSvg = MutableStateFlow(false)
     private val showAxesPanel = MutableStateFlow(false)
 
-    private val catalogFlow = combine(
-        iconsRepository.catalog,
+    private val statusFlow = combine(
         iconsRepository.isRefreshing,
         iconsRepository.isUsingBaseline,
         symbolFontStatusSource.symbolStatus,
-    ) { catalog, refreshing, baseline, statuses ->
-        Quad(catalog, refreshing, baseline, statuses)
+    ) { refreshing, baseline, statuses ->
+        Triple(refreshing, baseline, statuses)
     }
 
     private val selectionFlow = combine(
@@ -100,14 +104,19 @@ class IconsViewModel internal constructor(
         Triple(icon, axes, svg)
     }
 
-    val uiState: StateFlow<IconsUiState> = combine(
+    private val uiFlagsFlow = combine(
+        isLoadingSvg,
+        showAxesPanel,
+        bagRepository.bagState,
+        libraryRepository.libraryState,
+    ) { loading, axesOpen, bag, library ->
+        Quad(loading, axesOpen, bag, library)
+    }
+
+    private val filteredIconsFlow = combine(
         filter,
-        catalogFlow,
-        selectionFlow,
-        combine(isLoadingSvg, showAxesPanel, bagRepository.bagState, libraryRepository.libraryState) { loading, axesOpen, bag, library ->
-            Quad(loading, axesOpen, bag, library)
-        },
-    ) { f, (catalog, refreshing, baseline, statuses), (selIcon, selAxes, selSvg), (loadingSvg, axesOpen, bag, library) ->
+        iconsRepository.catalog,
+    ) { f, catalog ->
         val q = f.query.trim().lowercase()
         val setIcons = catalog.icons.filter { icon ->
             when (f.iconSet) {
@@ -139,14 +148,29 @@ class IconsViewModel internal constructor(
             IconSortOrder.NAME -> filtered.sortedBy { it.name }
         }
         val suggestions = buildSearchSuggestions(catalog.icons, f.iconSet, f.query)
-        IconsUiState(
+        FilteredIcons(
             filter = effectiveFilter,
             icons = sorted,
             totalCount = setIcons.size,
             categories = availableCategories,
+            suggestions = suggestions,
+        )
+    }.flowOn(computationDispatcher)
+
+    val uiState: StateFlow<IconsUiState> = combine(
+        filteredIconsFlow,
+        statusFlow,
+        selectionFlow,
+        uiFlagsFlow,
+    ) { filtered, (refreshing, baseline, statuses), (selIcon, selAxes, selSvg), (loadingSvg, axesOpen, bag, library) ->
+        IconsUiState(
+            filter = filtered.filter,
+            icons = filtered.icons,
+            totalCount = filtered.totalCount,
+            categories = filtered.categories,
             isRefreshing = refreshing,
             isUsingBaseline = baseline,
-            symbolStatus = statuses[f.style] ?: SymbolFontStatus.Idle,
+            symbolStatus = statuses[filtered.filter.style] ?: SymbolFontStatus.Idle,
             selectedIcon = selIcon,
             selectedIconAxes = selAxes,
             selectedIconSvg = selSvg,
@@ -154,7 +178,7 @@ class IconsViewModel internal constructor(
             showAxesPanel = axesOpen,
             bag = bag,
             library = library,
-            searchSuggestions = suggestions,
+            searchSuggestions = filtered.suggestions,
         )
     }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), IconsUiState())
 
@@ -375,6 +399,14 @@ class IconsViewModel internal constructor(
     }
 
     private data class Quad<A, B, C, D>(val a: A, val b: B, val c: C, val d: D)
+
+    private data class FilteredIcons(
+        val filter: IconFilterState,
+        val icons: List<SymbolIconItem>,
+        val totalCount: Int,
+        val categories: List<String>,
+        val suggestions: List<SearchSuggestion>,
+    )
 
     class Factory(
         private val iconsRepository: IconsRepository,
