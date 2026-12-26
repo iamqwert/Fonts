@@ -1,6 +1,9 @@
 package dev.iamqwert.fonts.ui.fonts
 
 import android.graphics.Typeface
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -37,7 +40,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.LargeTopAppBar
 import androidx.compose.material3.LinearWavyProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -51,6 +53,7 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -112,7 +115,7 @@ fun FontDetailScreen(
     }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val scrollBehavior = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
+    val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior()
     val copiedMsg = stringResource(R.string.copied)
     val defaultPreview = stringResource(R.string.default_font_preview)
 
@@ -120,7 +123,7 @@ fun FontDetailScreen(
         Scaffold(
             modifier = modifier.fillMaxSize(),
             topBar = {
-                LargeTopAppBar(
+                TopAppBar(
                     title = { Text(familyName) },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -179,7 +182,13 @@ fun FontDetailScreen(
         activeTypeface = viewModel.typefaceCache.buildVariationTypeface(file, currentAxesMap)
     }
 
-    val navBottom = with(LocalDensity.current) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val density = LocalDensity.current
+    val navBottom = with(density) { WindowInsets.navigationBars.getBottom(this).toDp() }
+    val scrollState = rememberScrollState()
+    val collapseThresholdPx = with(density) { 56.dp.toPx() }
+    val showCollapsedTitle by remember(collapseThresholdPx) {
+        derivedStateOf { scrollState.value > collapseThresholdPx }
+    }
 
     Scaffold(
         modifier = modifier
@@ -231,12 +240,19 @@ fun FontDetailScreen(
                     },
                 )
             } else {
-                LargeTopAppBar(
+                TopAppBar(
                     title = {
-                        Text(
-                            text = family.label,
-                            modifier = Modifier.sharedFontTitle(family.family),
-                        )
+                        AnimatedVisibility(
+                            visible = showCollapsedTitle,
+                            enter = fadeIn(),
+                            exit = fadeOut(),
+                        ) {
+                            Text(
+                                text = family.label,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                     },
                     navigationIcon = {
                         IconButton(onClick = onBack) {
@@ -276,26 +292,36 @@ fun FontDetailScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .padding(innerPadding)
-                .verticalScroll(rememberScrollState())
+                .verticalScroll(scrollState)
                 .padding(
                     PaddingValues(
                         start = 16.dp,
                         end = 16.dp,
-                        top = 8.dp,
+                        top = 4.dp,
                         bottom = navBottom + 32.dp,
                     ),
                 ),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            // Subheader meta line
-            Text(
-                text = listOfNotNull(
-                    family.category,
-                    family.designers.takeIf { it.isNotEmpty() }?.joinToString(", "),
-                ).joinToString(" · "),
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (!isEmbeddedPane) {
+                    Text(
+                        text = family.label,
+                        style = MaterialTheme.typography.headlineMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.sharedFontTitle(family.family),
+                    )
+                }
+                // Subheader meta line
+                Text(
+                    text = listOfNotNull(
+                        family.category,
+                        family.designers.takeIf { it.isNotEmpty() }?.joinToString(", "),
+                    ).joinToString(" · "),
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
 
             if (isLoadingFont) {
                 LinearWavyProgressIndicator(modifier = Modifier.fillMaxWidth())
