@@ -27,6 +27,11 @@ class FontsViewModelTest {
         FontFamilyItem(
             family = "Inter",
             category = "Sans Serif",
+            classifications = listOf("Symbols"),
+            colorCapabilities = listOf("COLRV1"),
+            thickness = 7,
+            slant = 2,
+            width = 6,
             variants = listOf("400", "500", "700"),
             axes = listOf(FontAxis("wght", 100f, 900f, 400f)),
             defaultSort = 1,
@@ -36,6 +41,9 @@ class FontsViewModelTest {
         FontFamilyItem(
             family = "Playfair Display",
             category = "Serif",
+            thickness = 4,
+            slant = 6,
+            width = 5,
             variants = listOf("400", "400i", "700", "700i"),
             axes = listOf(FontAxis("wght", 400f, 900f, 400f)),
             defaultSort = 2,
@@ -101,6 +109,26 @@ class FontsViewModelTest {
         vm.clearFilters()
         vm.setNotoOnly(true)
         assertEquals(listOf("Noto Sans"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        vm.setColorOnly(true)
+        assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        vm.toggleCategory("Symbols")
+        assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        vm.setMinThickness(6)
+        assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        vm.setMinSlant(5)
+        assertEquals(listOf("Playfair Display"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        vm.setMinWidth(6)
+        assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
 
         vm.clearFilters()
         vm.setSortOrder(FontSortOrder.POPULAR)

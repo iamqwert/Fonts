@@ -109,11 +109,16 @@
     <string name="icon_sort_name">按名称</string>
     <string name="decorative_stroke">笔画特征</string>
     <string name="font_properties">字体特性</string>
+    <string name="color_only">仅彩色字体</string>
     <string name="italic_only">包含斜体</string>
     <string name="noto_only">仅 Noto 全球多语种</string>
     <string name="min_styles">最少样式数</string>
     <string name="min_styles_any">不限</string>
     <string name="min_styles_value">≥ %1$d 种样式</string>
+    <string name="filter_thickness">笔画粗细</string>
+    <string name="filter_slant">倾斜度</string>
+    <string name="filter_width">字宽</string>
+    <string name="property_level_value">≥ %1$d</string>
     <string name="filter_axes">包含可变轴</string>
 
     <string name="compare_fonts">对比</string>

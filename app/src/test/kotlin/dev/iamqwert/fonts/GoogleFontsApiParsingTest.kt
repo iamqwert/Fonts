@@ -68,10 +68,16 @@ class GoogleFontsApiParsingTest {
                 {
                   "family": "Inter",
                   "category": "Sans Serif",
+                  "classifications": ["Display", "Symbols"],
                   "stroke": "Sans Serif",
+                  "colorCapabilities": ["COLRV1"],
                   "size": 123456,
                   "subsets": ["latin", "menu", "latin-ext"],
-                  "fonts": { "700": {}, "400i": {}, "400": {} },
+                  "fonts": {
+                    "700": {},
+                    "400i": {},
+                    "400": { "thickness": 5, "slant": 2, "width": 6 }
+                  },
                   "axes": [
                     { "tag": "wght", "min": 100, "max": 900, "defaultValue": 400 }
                   ],
@@ -92,6 +98,12 @@ class GoogleFontsApiParsingTest {
 
         val inter = payload.families.first()
         assertEquals("Inter", inter.family)
+        assertEquals(listOf("Display", "Symbols"), inter.classifications)
+        assertEquals(listOf("COLRV1"), inter.colorCapabilities)
+        assertTrue(inter.isColor)
+        assertEquals(5, inter.thickness)
+        assertEquals(2, inter.slant)
+        assertEquals(6, inter.width)
         assertEquals(listOf("latin", "latin-ext"), inter.subsets)
         assertEquals(listOf("400", "400i", "700"), inter.variants)
         assertTrue(inter.isVariable)

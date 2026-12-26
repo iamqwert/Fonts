@@ -67,12 +67,14 @@ class GoogleFontsApi(
         val families = root["familyMetadataList"]?.jsonArray?.mapNotNull { elem ->
             val obj = elem.jsonObject
             val family = obj["family"]?.jsonPrimitive?.content ?: return@mapNotNull null
-            val variants = obj["fonts"]?.jsonObject?.keys?.toList()?.sortedWith(
+            val fontsObj = obj["fonts"]?.jsonObject
+            val variants = fontsObj?.keys?.toList()?.sortedWith(
                 compareBy(
                     { it.removeSuffix("i").toIntOrNull() ?: 400 },
                     { if (it.endsWith("i")) 1 else 0 },
                 ),
             ).orEmpty()
+            val defaultFontObj = (fontsObj?.get("400") ?: fontsObj?.values?.firstOrNull())?.jsonObject
 
             val axes = obj["axes"]?.jsonArray?.mapNotNull { axisEl ->
                 val a = axisEl.jsonObject
@@ -90,6 +92,14 @@ class GoogleFontsApi(
                 ?.filterNot { it == "menu" }
                 .orEmpty()
 
+            val classifications = obj["classifications"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content.takeIf(String::isNotBlank) }
+                .orEmpty()
+
+            val colorCapabilities = obj["colorCapabilities"]?.jsonArray
+                ?.mapNotNull { it.jsonPrimitive.content.takeIf(String::isNotBlank) }
+                .orEmpty()
+
             val designers = obj["designers"]?.jsonArray
                 ?.mapNotNull { it.jsonPrimitive.content }
                 .orEmpty()
@@ -98,7 +108,12 @@ class GoogleFontsApi(
                 family = family,
                 displayName = obj["displayName"]?.takeUnless { it.jsonPrimitive.content == "null" }?.jsonPrimitive?.content,
                 category = obj["category"]?.jsonPrimitive?.content ?: "Sans Serif",
+                classifications = classifications,
                 stroke = obj["stroke"]?.takeUnless { it.jsonPrimitive.content == "null" }?.jsonPrimitive?.content.orEmpty(),
+                colorCapabilities = colorCapabilities,
+                thickness = defaultFontObj?.get("thickness")?.jsonPrimitive?.intOrNull,
+                slant = defaultFontObj?.get("slant")?.jsonPrimitive?.intOrNull,
+                width = defaultFontObj?.get("width")?.jsonPrimitive?.intOrNull,
                 sizeBytes = obj["size"]?.jsonPrimitive?.longOrNull ?: 0L,
                 subsets = subsets,
                 variants = variants.ifEmpty { listOf("400") },

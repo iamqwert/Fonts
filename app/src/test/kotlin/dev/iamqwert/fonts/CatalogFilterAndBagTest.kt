@@ -27,11 +27,15 @@ class CatalogFilterAndBagTest {
             selectedAxes = setOf("wght", "opsz"),
             selectedSubset = "chinese-simplified",
             variableOnly = true,
+            colorOnly = true,
             hasItalicOnly = true,
             notoOnly = true,
             minStyles = 4,
+            minThickness = 6,
+            minSlant = 3,
+            minWidth = 5,
         )
-        assertEquals(10, populated.activeFilterCount)
+        assertEquals(14, populated.activeFilterCount)
     }
 
     @Test

@@ -29,7 +29,12 @@ data class FontFamilyItem(
     val family: String,
     val displayName: String? = null,
     val category: String = "Sans Serif",
+    val classifications: List<String> = emptyList(),
     val stroke: String = "",
+    val colorCapabilities: List<String> = emptyList(),
+    val thickness: Int? = null,
+    val slant: Int? = null,
+    val width: Int? = null,
     val sizeBytes: Long = 0L,
     val subsets: List<String> = emptyList(),
     val variants: List<String> = listOf("400"),
@@ -45,7 +50,12 @@ data class FontFamilyItem(
 ) {
     val label: String get() = displayName?.takeIf { it.isNotBlank() } ?: family
     val isVariable: Boolean get() = axes.isNotEmpty()
+    val isColor: Boolean get() = colorCapabilities.isNotEmpty()
     val hasItalic: Boolean get() = variants.any { it.endsWith("i") }
+
+    fun matchesCategory(target: String): Boolean =
+        category.equals(target, ignoreCase = true) ||
+            classifications.any { it.equals(target, ignoreCase = true) }
     val weights: List<Int>
         get() = variants
             .mapNotNull { it.removeSuffix("i").toIntOrNull() }
@@ -93,9 +103,13 @@ data class FontFilterState(
     val selectedAxes: Set<String> = emptySet(),
     val selectedSubset: String? = null,
     val variableOnly: Boolean = false,
+    val colorOnly: Boolean = false,
     val hasItalicOnly: Boolean = false,
     val notoOnly: Boolean = false,
     val minStyles: Int = 1,
+    val minThickness: Int = 0,
+    val minSlant: Int = 0,
+    val minWidth: Int = 0,
     val sortOrder: FontSortOrder = FontSortOrder.TRENDING,
     val viewMode: FontViewMode = FontViewMode.PREVIEW,
     val previewText: String = "",
@@ -107,7 +121,11 @@ data class FontFilterState(
             selectedAxes.size +
             (if (selectedSubset != null) 1 else 0) +
             (if (variableOnly) 1 else 0) +
+            (if (colorOnly) 1 else 0) +
             (if (hasItalicOnly) 1 else 0) +
             (if (notoOnly) 1 else 0) +
-            (if (minStyles > 1) 1 else 0)
+            (if (minStyles > 1) 1 else 0) +
+            (if (minThickness > 0) 1 else 0) +
+            (if (minSlant > 0) 1 else 0) +
+            (if (minWidth > 0) 1 else 0)
 }

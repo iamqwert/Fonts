@@ -65,9 +65,13 @@ internal fun FontFiltersSheet(
     onToggleAxis: (String) -> Unit,
     onSelectSubset: (String?) -> Unit,
     onToggleVariable: (Boolean) -> Unit,
+    onToggleColor: (Boolean) -> Unit,
     onToggleItalic: (Boolean) -> Unit,
     onToggleNoto: (Boolean) -> Unit,
     onMinStylesChange: (Int) -> Unit,
+    onMinThicknessChange: (Int) -> Unit,
+    onMinSlantChange: (Int) -> Unit,
+    onMinWidthChange: (Int) -> Unit,
     onSelectSort: (FontSortOrder) -> Unit,
     onClearAll: () -> Unit,
     onDismiss: () -> Unit,
@@ -183,6 +187,12 @@ internal fun FontFiltersSheet(
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
                     FilterSwitchRow(
+                        label = stringResource(R.string.color_only),
+                        checked = state.filter.colorOnly,
+                        onCheckedChange = onToggleColor,
+                    )
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                    FilterSwitchRow(
                         label = stringResource(R.string.italic_only),
                         checked = state.filter.hasItalicOnly,
                         onCheckedChange = onToggleItalic,
@@ -194,33 +204,53 @@ internal fun FontFiltersSheet(
                         onCheckedChange = onToggleNoto,
                     )
                     HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
-                    Column(modifier = Modifier.padding(top = 8.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.min_styles),
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurface,
-                            )
-                            Text(
-                                text = if (state.filter.minStyles <= 1) {
-                                    stringResource(R.string.min_styles_any)
-                                } else {
-                                    stringResource(R.string.min_styles_value, state.filter.minStyles)
-                                },
-                                style = MaterialTheme.typography.labelLarge,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                        ExpressiveSlider(
-                            value = state.filter.minStyles.toFloat(),
-                            onValueChange = { onMinStylesChange(it.roundToInt()) },
-                            valueRange = 1f..18f,
-                        )
-                    }
+                    FilterSliderRow(
+                        label = stringResource(R.string.min_styles),
+                        valueLabel = if (state.filter.minStyles <= 1) {
+                            stringResource(R.string.min_styles_any)
+                        } else {
+                            stringResource(R.string.min_styles_value, state.filter.minStyles)
+                        },
+                        value = state.filter.minStyles.toFloat(),
+                        onValueChange = { onMinStylesChange(it.roundToInt()) },
+                        valueRange = 1f..18f,
+                    )
+                    FilterSliderRow(
+                        label = stringResource(R.string.filter_thickness),
+                        valueLabel = if (state.filter.minThickness <= 0) {
+                            stringResource(R.string.min_styles_any)
+                        } else {
+                            stringResource(R.string.property_level_value, state.filter.minThickness)
+                        },
+                        value = state.filter.minThickness.toFloat(),
+                        onValueChange = { onMinThicknessChange(it.roundToInt()) },
+                        valueRange = 0f..10f,
+                        steps = 9,
+                    )
+                    FilterSliderRow(
+                        label = stringResource(R.string.filter_slant),
+                        valueLabel = if (state.filter.minSlant <= 0) {
+                            stringResource(R.string.min_styles_any)
+                        } else {
+                            stringResource(R.string.property_level_value, state.filter.minSlant)
+                        },
+                        value = state.filter.minSlant.toFloat(),
+                        onValueChange = { onMinSlantChange(it.roundToInt()) },
+                        valueRange = 0f..10f,
+                        steps = 9,
+                    )
+                    FilterSliderRow(
+                        label = stringResource(R.string.filter_width),
+                        valueLabel = if (state.filter.minWidth <= 0) {
+                            stringResource(R.string.min_styles_any)
+                        } else {
+                            stringResource(R.string.property_level_value, state.filter.minWidth)
+                        },
+                        value = state.filter.minWidth.toFloat(),
+                        onValueChange = { onMinWidthChange(it.roundToInt()) },
+                        valueRange = 0f..10f,
+                        steps = 9,
+                    )
                 }
             }
 
@@ -463,6 +493,41 @@ private fun FilterTile(
     }
 }
 
+@Composable
+private fun FilterSliderRow(
+    label: String,
+    valueLabel: String,
+    value: Float,
+    onValueChange: (Float) -> Unit,
+    valueRange: ClosedFloatingPointRange<Float>,
+    steps: Int = 0,
+) {
+    Column(modifier = Modifier.padding(top = 6.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = label,
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = valueLabel,
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.primary,
+            )
+        }
+        ExpressiveSlider(
+            value = value,
+            onValueChange = onValueChange,
+            valueRange = valueRange,
+            steps = steps,
+        )
+    }
+}
+
 internal fun fontCategoryLabel(category: String, isChinese: Boolean): String {
     if (!isChinese) return category
     return when (category.trim().lowercase(Locale.US)) {
@@ -471,6 +536,7 @@ internal fun fontCategoryLabel(category: String, isChinese: Boolean): String {
         "display" -> "展示"
         "handwriting" -> "手写"
         "monospace" -> "等宽"
+        "symbols" -> "符号"
         else -> category
     }
 }
@@ -492,10 +558,13 @@ internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
             "latin-ext" -> "拉丁文扩展"
             "chinese-simplified" -> "简体中文"
             "chinese-traditional" -> "繁体中文"
+            "chinese-hongkong" -> "香港繁体"
             "japanese" -> "日文"
             "korean" -> "韩文"
             "cyrillic" -> "西里尔文"
+            "cyrillic-ext" -> "西里尔文扩展"
             "greek" -> "希腊文"
+            "greek-ext" -> "希腊文扩展"
             "arabic" -> "阿拉伯文"
             "hebrew" -> "希伯来文"
             "devanagari" -> "天城文"
@@ -503,6 +572,25 @@ internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
             "vietnamese" -> "越南文"
             "bengali" -> "孟加拉文"
             "tamil" -> "泰米尔文"
+            "telugu" -> "泰卢固文"
+            "malayalam" -> "马拉雅拉姆文"
+            "kannada" -> "卡纳达文"
+            "gujarati" -> "古吉拉特文"
+            "gurmukhi" -> "古尔穆基文"
+            "oriya" -> "奥里亚文"
+            "sinhala" -> "僧伽罗文"
+            "khmer" -> "高棉文"
+            "myanmar" -> "缅甸文"
+            "lao" -> "老挝文"
+            "tibetan" -> "藏文"
+            "georgian" -> "格鲁吉亚文"
+            "armenian" -> "亚美尼亚文"
+            "ethiopic" -> "埃塞俄比亚文"
+            "cherokee" -> "切罗基文"
+            "math" -> "数学符号"
+            "music" -> "音乐符号"
+            "symbols" -> "符号"
+            "emoji" -> "表情符号"
             else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
         }
     }
@@ -511,10 +599,13 @@ internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
         "latin-ext" -> "Latin Extended"
         "chinese-simplified" -> "Simplified Chinese"
         "chinese-traditional" -> "Traditional Chinese"
+        "chinese-hongkong" -> "Traditional Chinese (HK)"
         "japanese" -> "Japanese"
         "korean" -> "Korean"
         "cyrillic" -> "Cyrillic"
+        "cyrillic-ext" -> "Cyrillic Extended"
         "greek" -> "Greek"
+        "greek-ext" -> "Greek Extended"
         "arabic" -> "Arabic"
         "hebrew" -> "Hebrew"
         "devanagari" -> "Devanagari"
@@ -522,6 +613,25 @@ internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
         "vietnamese" -> "Vietnamese"
         "bengali" -> "Bengali"
         "tamil" -> "Tamil"
+        "telugu" -> "Telugu"
+        "malayalam" -> "Malayalam"
+        "kannada" -> "Kannada"
+        "gujarati" -> "Gujarati"
+        "gurmukhi" -> "Gurmukhi"
+        "oriya" -> "Oriya"
+        "sinhala" -> "Sinhala"
+        "khmer" -> "Khmer"
+        "myanmar" -> "Myanmar"
+        "lao" -> "Lao"
+        "tibetan" -> "Tibetan"
+        "georgian" -> "Georgian"
+        "armenian" -> "Armenian"
+        "ethiopic" -> "Ethiopic"
+        "cherokee" -> "Cherokee"
+        "math" -> "Math"
+        "music" -> "Music"
+        "symbols" -> "Symbols"
+        "emoji" -> "Emoji"
         else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
 }

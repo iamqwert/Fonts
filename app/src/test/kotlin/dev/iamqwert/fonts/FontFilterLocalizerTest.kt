@@ -45,7 +45,14 @@ class FontFilterLocalizerTest {
         assertEquals("展示", fontCategoryLabel("Display", isChinese = true))
         assertEquals("手写", fontCategoryLabel("Handwriting", isChinese = true))
         assertEquals("等宽", fontCategoryLabel("Monospace", isChinese = true))
+        assertEquals("符号", fontCategoryLabel("Symbols", isChinese = true))
         assertEquals("Sans Serif", fontCategoryLabel("Sans Serif", isChinese = false))
+        assertEquals("Symbols", fontCategoryLabel("Symbols", isChinese = false))
+
+        assertEquals("西里尔文扩展", subsetDisplayName("cyrillic-ext", isChinese = true))
+        assertEquals("高棉文", subsetDisplayName("khmer", isChinese = true))
+        assertEquals("藏文", subsetDisplayName("tibetan", isChinese = true))
+        assertEquals("Cyrillic Extended", subsetDisplayName("cyrillic-ext", isChinese = false))
 
         assertEquals("无衬线笔画", fontStrokeLabel("Sans Serif", isChinese = true))
         assertEquals("衬线笔画", fontStrokeLabel("Serif", isChinese = true))

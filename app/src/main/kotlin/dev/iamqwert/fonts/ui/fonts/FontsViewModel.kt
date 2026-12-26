@@ -107,9 +107,19 @@ class FontsViewModel internal constructor(
     }
 
     private val catalogDerivedFlow = fontsRepository.catalog.map { catalog ->
-        val categories = catalog.families.map { it.category }.distinct().sorted()
+        val categories = catalog.families
+            .flatMap { fam -> listOf(fam.category) + fam.classifications }
+            .filter { it.isNotBlank() }
+            .distinct()
+            .sorted()
         val strokes = catalog.families.map { it.stroke }.filter { it.isNotBlank() }.distinct().sorted()
             .ifEmpty { listOf("Sans Serif", "Serif", "Slab Serif") }
+        val extraSubsets = catalog.families
+            .flatMap { it.subsets }
+            .filter { it.isNotBlank() && it !in SUPPORTED_SUBSETS }
+            .distinct()
+            .sorted()
+        val availableSubsets = SUPPORTED_SUBSETS + extraSubsets
         val registryMap = catalog.axisRegistry.associateBy { it.tag }
         val axisFrequency = catalog.families
             .flatMap { it.axes }
@@ -135,6 +145,7 @@ class FontsViewModel internal constructor(
             families = catalog.families,
             categories = categories,
             strokes = strokes,
+            subsets = availableSubsets,
             topAxes = topAxes,
             registryMap = registryMap,
             familyByName = familyByName,
@@ -151,18 +162,23 @@ class FontsViewModel internal constructor(
             val qOk = q.isEmpty() ||
                 fam.family.lowercase().contains(q) ||
                 fam.designers.any { it.lowercase().contains(q) } ||
-                fam.category.lowercase().contains(q)
-            val catOk = f.selectedCategories.isEmpty() || f.selectedCategories.contains(fam.category)
+                fam.category.lowercase().contains(q) ||
+                fam.classifications.any { it.lowercase().contains(q) }
+            val catOk = f.selectedCategories.isEmpty() || f.selectedCategories.any { fam.matchesCategory(it) }
             val strokeOk = f.selectedStrokes.isEmpty() || f.selectedStrokes.contains(fam.stroke)
             val axesOk = f.selectedAxes.isEmpty() || f.selectedAxes.all { tag ->
                 fam.axes.any { it.tag.equals(tag, ignoreCase = true) }
             }
             val subOk = f.selectedSubset == null || fam.subsets.contains(f.selectedSubset)
             val varOk = !f.variableOnly || fam.isVariable
+            val colorOk = !f.colorOnly || fam.isColor
             val italicOk = !f.hasItalicOnly || fam.hasItalic
             val notoOk = !f.notoOnly || fam.isNoto
             val stylesOk = f.minStyles <= 1 || fam.variants.size >= f.minStyles
-            qOk && catOk && strokeOk && axesOk && subOk && varOk && italicOk && notoOk && stylesOk
+            val thicknessOk = f.minThickness <= 0 || (fam.thickness != null && fam.thickness >= f.minThickness)
+            val slantOk = f.minSlant <= 0 || (fam.slant != null && fam.slant >= f.minSlant)
+            val widthOk = f.minWidth <= 0 || (fam.width != null && fam.width >= f.minWidth)
+            qOk && catOk && strokeOk && axesOk && subOk && varOk && colorOk && italicOk && notoOk && stylesOk && thicknessOk && slantOk && widthOk
         }
 
         val sorted = when (f.sortOrder) {
@@ -195,7 +211,7 @@ class FontsViewModel internal constructor(
             availableCategories = derived.categories,
             availableStrokes = derived.strokes,
             availableAxes = derived.topAxes,
-            availableSubsets = SUPPORTED_SUBSETS,
+            availableSubsets = derived.subsets,
             axisRegistry = derived.registryMap,
             isRefreshing = refreshing,
             isUsingBaseline = isBaseline,
@@ -285,6 +301,10 @@ class FontsViewModel internal constructor(
         filter.update { it.copy(variableOnly = enabled) }
     }
 
+    fun setColorOnly(enabled: Boolean) {
+        filter.update { it.copy(colorOnly = enabled) }
+    }
+
     fun setHasItalicOnly(enabled: Boolean) {
         filter.update { it.copy(hasItalicOnly = enabled) }
     }
@@ -295,6 +315,18 @@ class FontsViewModel internal constructor(
 
     fun setMinStyles(minStyles: Int) {
         filter.update { it.copy(minStyles = minStyles.coerceIn(1, 18)) }
+    }
+
+    fun setMinThickness(minThickness: Int) {
+        filter.update { it.copy(minThickness = minThickness.coerceIn(0, 10)) }
+    }
+
+    fun setMinSlant(minSlant: Int) {
+        filter.update { it.copy(minSlant = minSlant.coerceIn(0, 10)) }
+    }
+
+    fun setMinWidth(minWidth: Int) {
+        filter.update { it.copy(minWidth = minWidth.coerceIn(0, 10)) }
     }
 
     fun setSortOrder(order: FontSortOrder) {
@@ -314,9 +346,13 @@ class FontsViewModel internal constructor(
                 selectedAxes = emptySet(),
                 selectedSubset = null,
                 variableOnly = false,
+                colorOnly = false,
                 hasItalicOnly = false,
                 notoOnly = false,
                 minStyles = 1,
+                minThickness = 0,
+                minSlant = 0,
+                minWidth = 0,
             )
         }
     }
@@ -439,6 +475,7 @@ class FontsViewModel internal constructor(
         val families: List<FontFamilyItem>,
         val categories: List<String>,
         val strokes: List<String>,
+        val subsets: List<String>,
         val topAxes: List<AxisRegistryEntry>,
         val registryMap: Map<String, AxisRegistryEntry>,
         val familyByName: Map<String, FontFamilyItem>,
