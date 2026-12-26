@@ -112,6 +112,29 @@ class GoogleFontsApiParsingTest {
     }
 
     @Test
+    fun parseFontTagsCsvExtractsSupportedGroupsAndIgnoresInternalTags() {
+        val csv = """
+            Family,Group/Tag,Weight
+            Roboto,/Expressive/Business,100
+            Roboto,/Sans/Neo Grotesque,85.5
+            Roboto,/Quality/Spacing,100
+            "UoqMunThenKhung","/Seasonal/Lunar New Year",80
+            ZeroWeight,/Expressive/Happy,0
+        """.trimIndent()
+
+        val parsed = api.parseFontTagsCsv(csv)
+        assertEquals(
+            listOf("/Expressive/Business", "/Sans/Neo Grotesque"),
+            parsed["Roboto"],
+        )
+        assertEquals(
+            listOf("/Seasonal/Lunar New Year"),
+            parsed["UoqMunThenKhung"],
+        )
+        assertNull(parsed["ZeroWeight"])
+    }
+
+    @Test
     fun parseIconsCatalogJsonFiltersUnsupportedFamiliesAndSortsByPopularity() {
         val raw = """
             )]}'

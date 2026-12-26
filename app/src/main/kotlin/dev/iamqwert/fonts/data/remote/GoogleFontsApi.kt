@@ -3,6 +3,7 @@ package dev.iamqwert.fonts.data.remote
 import dev.iamqwert.fonts.data.model.AxisRegistryEntry
 import dev.iamqwert.fonts.data.model.FontAxis
 import dev.iamqwert.fonts.data.model.FontFamilyItem
+import dev.iamqwert.fonts.data.model.FontTagGroup
 import dev.iamqwert.fonts.data.model.FontsCatalogPayload
 import dev.iamqwert.fonts.data.model.IconsCatalogPayload
 import dev.iamqwert.fonts.data.model.SymbolAxes
@@ -10,6 +11,8 @@ import dev.iamqwert.fonts.data.model.SymbolIconItem
 import dev.iamqwert.fonts.data.model.SymbolStyle
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
@@ -35,8 +38,74 @@ class GoogleFontsApi(
     private val json = Json { ignoreUnknownKeys = true }
 
     suspend fun fetchFontsCatalog(): FontsCatalogPayload = withContext(Dispatchers.IO) {
-        val raw = getString(FONTS_METADATA_URL)
-        parseFontsCatalogJson(raw, fetchedAtMillis = System.currentTimeMillis())
+        coroutineScope {
+            val metadataDeferred = async { getString(FONTS_METADATA_URL) }
+            val tagsDeferred = async {
+                runCatchingCancellable { getString(FONT_TAGS_CSV_URL) }
+                    .map(::parseFontTagsCsv)
+                    .getOrDefault(emptyMap())
+            }
+            val payload = parseFontsCatalogJson(
+                raw = metadataDeferred.await(),
+                fetchedAtMillis = System.currentTimeMillis(),
+            )
+            val tagsByFamily = tagsDeferred.await()
+            if (tagsByFamily.isEmpty()) {
+                payload
+            } else {
+                payload.copy(
+                    families = payload.families.map { fam ->
+                        val matchedTags = tagsByFamily[fam.family]
+                        if (matchedTags.isNullOrEmpty()) fam else fam.copy(tags = matchedTags)
+                    },
+                )
+            }
+        }
+    }
+
+    internal fun parseFontTagsCsv(csv: String): Map<String, List<String>> {
+        val grouped = LinkedHashMap<String, LinkedHashSet<String>>()
+        csv.lineSequence().forEach { rawLine ->
+            val line = rawLine.trim()
+            if (line.isEmpty() || line.startsWith("Family,", ignoreCase = true)) return@forEach
+            val parts = splitCsvLine(line)
+            if (parts.size < 2) return@forEach
+            val family = parts[0].trim()
+            val tagPath = parts[1].trim()
+            if (family.isEmpty() || FontTagGroup.fromTagPath(tagPath) == null) return@forEach
+            val weight = parts.getOrNull(2)?.trim()?.toFloatOrNull()
+            if (weight != null && weight <= 0f) return@forEach
+            grouped.getOrPut(family) { LinkedHashSet() }.add(tagPath)
+        }
+        return grouped.mapValues { (_, tags) -> tags.sorted() }
+    }
+
+    private fun splitCsvLine(line: String): List<String> {
+        val result = ArrayList<String>(3)
+        val current = StringBuilder()
+        var inQuotes = false
+        var i = 0
+        while (i < line.length) {
+            val ch = line[i]
+            when {
+                ch == '"' -> {
+                    if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+                        current.append('"')
+                        i++
+                    } else {
+                        inQuotes = !inQuotes
+                    }
+                }
+                ch == ',' && !inQuotes -> {
+                    result.add(current.toString())
+                    current.setLength(0)
+                }
+                else -> current.append(ch)
+            }
+            i++
+        }
+        result.add(current.toString())
+        return result
     }
 
     suspend fun fetchIconsCatalog(): IconsCatalogPayload = withContext(Dispatchers.IO) {
@@ -361,6 +430,7 @@ class GoogleFontsApi(
 
     companion object {
         const val FONTS_METADATA_URL = "https://fonts.google.com/metadata/fonts"
+        const val FONT_TAGS_CSV_URL = "https://raw.githubusercontent.com/google/fonts/main/tags/all/families.csv"
         const val ICONS_METADATA_URL = "https://fonts.google.com/metadata/icons?key=material_symbols&incomplete=true"
         private const val CSS2_BASE_URL = "https://fonts.googleapis.com/css2?family="
         private const val TTF_USER_AGENT = "curl/7.68.0"

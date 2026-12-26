@@ -47,7 +47,8 @@ class FontsRepository(
             _isUsingBaseline.value = false
         }
         val ageMillis = System.currentTimeMillis() - (cached?.fetchedAtMillis ?: 0L)
-        if (cached == null || ageMillis > CACHE_TTL_MILLIS) {
+        val missingSemanticTags = cached != null && cached.families.none { it.tags.isNotEmpty() }
+        if (cached == null || ageMillis > CACHE_TTL_MILLIS || missingSemanticTags) {
             refresh(force = cached == null)
         }
     }

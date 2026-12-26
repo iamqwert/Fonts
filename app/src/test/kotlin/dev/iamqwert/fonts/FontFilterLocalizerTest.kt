@@ -2,6 +2,7 @@ package dev.iamqwert.fonts
 
 import dev.iamqwert.fonts.ui.fonts.fontAxisDisplayName
 import dev.iamqwert.fonts.ui.fonts.fontCategoryLabel
+import dev.iamqwert.fonts.ui.fonts.fontSemanticTagLabel
 import dev.iamqwert.fonts.ui.fonts.fontStrokeLabel
 import dev.iamqwert.fonts.ui.fonts.subsetDisplayName
 import org.junit.Assert.assertEquals
@@ -73,5 +74,17 @@ class FontFilterLocalizerTest {
         assertEquals("Optical Size", fontAxisDisplayName("opsz", "Optical Size", isChinese = false))
         assertEquals("Custom Axis", fontAxisDisplayName("CUST", "Custom Axis", isChinese = true))
         assertEquals("CUST", fontAxisDisplayName("CUST", null, isChinese = true))
+    }
+
+    @Test
+    fun fontSemanticTagLabel_localizesOfficialTagPaths() {
+        assertEquals("商务", fontSemanticTagLabel("/Expressive/Business", isChinese = true))
+        assertEquals("像素", fontSemanticTagLabel("/Theme/Pixel", isChinese = true))
+        assertEquals("几何无衬线", fontSemanticTagLabel("/Sans/Geometric", isChinese = true))
+        assertEquals("农历新年", fontSemanticTagLabel("/Seasonal/Lunar New Year", isChinese = true))
+
+        assertEquals("Business", fontSemanticTagLabel("/Expressive/Business", isChinese = false))
+        assertEquals("Lunar New Year", fontSemanticTagLabel("/Seasonal/Lunar New Year", isChinese = false))
+        assertEquals("UnknownTag", fontSemanticTagLabel("/Theme/UnknownTag", isChinese = true))
     }
 }

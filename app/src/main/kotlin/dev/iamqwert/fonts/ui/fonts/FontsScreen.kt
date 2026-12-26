@@ -501,6 +501,7 @@ fun FontsScreen(
             onToggleCategory = viewModel::toggleCategory,
             onToggleStroke = viewModel::toggleStroke,
             onToggleAxis = viewModel::toggleAxis,
+            onToggleTag = viewModel::toggleTag,
             onSelectSubset = viewModel::setSubset,
             onToggleVariable = viewModel::setVariableOnly,
             onToggleColor = viewModel::setColorOnly,

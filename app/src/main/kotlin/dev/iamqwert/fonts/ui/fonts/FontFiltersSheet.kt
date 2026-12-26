@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.model.FontSortOrder
+import dev.iamqwert.fonts.data.model.FontTagGroup
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
 import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import java.util.Locale
@@ -63,6 +64,7 @@ internal fun FontFiltersSheet(
     onToggleCategory: (String) -> Unit,
     onToggleStroke: (String) -> Unit,
     onToggleAxis: (String) -> Unit,
+    onToggleTag: (String) -> Unit,
     onSelectSubset: (String?) -> Unit,
     onToggleVariable: (Boolean) -> Unit,
     onToggleColor: (Boolean) -> Unit,
@@ -289,6 +291,30 @@ internal fun FontFiltersSheet(
                             selected = state.filter.selectedAxes.contains(axis.tag),
                             onClick = { onToggleAxis(axis.tag) },
                         )
+                    }
+                }
+            }
+
+            // Semantic Tag Groups (Feeling / Appearance / Calligraphy / Serif / Sans Serif / Seasonal)
+            FontTagGroup.entries.forEach { group ->
+                val groupTags = state.availableTagGroups[group].orEmpty()
+                if (groupTags.isNotEmpty()) {
+                    val titleRes = when (group) {
+                        FontTagGroup.FEELING -> R.string.filter_feeling
+                        FontTagGroup.APPEARANCE -> R.string.filter_appearance
+                        FontTagGroup.CALLIGRAPHY -> R.string.filter_calligraphy
+                        FontTagGroup.SERIF -> R.string.filter_serif_style
+                        FontTagGroup.SANS -> R.string.filter_sans_style
+                        FontTagGroup.SEASONAL -> R.string.filter_seasonal
+                    }
+                    CollapsibleFilterSection(title = stringResource(titleRes)) {
+                        groupTags.forEach { tagPath ->
+                            FilterTile(
+                                label = fontSemanticTagLabel(tagPath, isChinese),
+                                selected = state.filter.selectedTags.contains(tagPath),
+                                onClick = { onToggleTag(tagPath) },
+                            )
+                        }
                     }
                 }
             }
@@ -683,4 +709,93 @@ internal fun fontAxisDisplayName(
         }
     }
     return fallbackDisplayName?.takeIf { it.isNotBlank() } ?: tag
+}
+
+internal fun fontSemanticTagLabel(tagPath: String, isChinese: Boolean): String {
+    val rawName = tagPath.substringAfterLast('/').trim().ifBlank { tagPath }
+    if (!isChinese) return rawName
+    return when (rawName.lowercase(Locale.US)) {
+        // Feeling (/Expressive/)
+        "active" -> "活力"
+        "artistic" -> "艺术"
+        "awkward" -> "怪趣"
+        "business" -> "商务"
+        "calm" -> "沉静"
+        "childlike" -> "童趣"
+        "cute" -> "可爱"
+        "exciting" -> "动感"
+        "fancy" -> "华丽"
+        "formal" -> "正式"
+        "friendly" -> "亲切"
+        "futuristic" -> "未来感"
+        "happy" -> "欢快"
+        "innovative" -> "创新"
+        "loud" -> "张扬"
+        "playful" -> "俏皮"
+        "rugged" -> "粗犷"
+        "serious" -> "严肃"
+        "sophisticated" -> "精致"
+        "stiff" -> "硬朗"
+        "vintage" -> "复古"
+        // Appearance (/Theme/)
+        "3d" -> "立体"
+        "art deco" -> "装饰艺术"
+        "art nouveau" -> "新艺术"
+        "blobby" -> "圆润气泡"
+        "comic" -> "漫画"
+        "distressed" -> "做旧"
+        "dotted" -> "点阵"
+        "engraved" -> "雕刻"
+        "gothic" -> "哥特"
+        "inline" -> "内嵌线"
+        "outlined" -> "描边"
+        "pixel" -> "像素"
+        "retro" -> "怀旧"
+        "rounded" -> "圆体"
+        "shadow" -> "阴影"
+        "stencil" -> "镂空模版"
+        "techno" -> "科技感"
+        "wacky" -> "搞怪"
+        "western" -> "西部风"
+        "woodtype" -> "木刻活字"
+        // Calligraphy (/Script/)
+        "blackletter" -> "哥特黑体"
+        "brush" -> "毛笔刷"
+        "calligraphic" -> "书法体"
+        "cursive" -> "连笔草书"
+        "formal script" -> "正式花体"
+        "graffiti" -> "涂鸦"
+        "handwritten" -> "手写体"
+        "informal" -> "随性手写"
+        "upright script" -> "直立手写"
+        // Serif (/Serif/)
+        "didone" -> "现代高对比"
+        "fat face" -> "粗展示衬线"
+        "humanist" -> "人文主义"
+        "modern" -> "现代衬线"
+        "old style" -> "旧式衬线"
+        "old style garalde" -> "加拉德旧式"
+        "old style venetian" -> "威尼斯旧式"
+        "scotch" -> "苏格兰衬线"
+        "slab" -> "粗衬线"
+        "transitional" -> "过渡衬线"
+        // Sans Serif (/Sans/)
+        "geometric" -> "几何无衬线"
+        "glyphic" -> "铭文无衬线"
+        "grotesque" -> "古典无衬线"
+        "neo grotesque" -> "新古典无衬线"
+        "superellipse" -> "超椭圆"
+        // Seasonal (/Seasonal/)
+        "autumn" -> "秋季"
+        "christmas" -> "圣诞"
+        "diwali" -> "排灯节"
+        "halloween" -> "万圣节"
+        "holi" -> "洒红节"
+        "lunar new year" -> "农历新年"
+        "spring" -> "春季"
+        "summer" -> "夏季"
+        "valentine" -> "情人节"
+        "winter" -> "冬季"
+        else -> rawName
+    }
 }

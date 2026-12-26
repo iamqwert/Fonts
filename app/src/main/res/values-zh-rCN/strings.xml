@@ -120,6 +120,12 @@
     <string name="filter_width">字宽</string>
     <string name="property_level_value">≥ %1$d</string>
     <string name="filter_axes">包含可变轴</string>
+    <string name="filter_feeling">氛围与情感</string>
+    <string name="filter_appearance">外观形态</string>
+    <string name="filter_calligraphy">书法风格</string>
+    <string name="filter_serif_style">衬线细分</string>
+    <string name="filter_sans_style">无衬线细分</string>
+    <string name="filter_seasonal">节日与季节</string>
 
     <string name="compare_fonts">对比</string>
     <string name="compare_title">字体对比</string>

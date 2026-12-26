@@ -25,6 +25,7 @@ class CatalogFilterAndBagTest {
             selectedCategories = setOf("Sans Serif", "Serif"),
             selectedStrokes = setOf("Slab Serif"),
             selectedAxes = setOf("wght", "opsz"),
+            selectedTags = setOf("/Expressive/Business", "/Theme/Pixel"),
             selectedSubset = "chinese-simplified",
             variableOnly = true,
             colorOnly = true,
@@ -35,7 +36,7 @@ class CatalogFilterAndBagTest {
             minSlant = 3,
             minWidth = 5,
         )
-        assertEquals(14, populated.activeFilterCount)
+        assertEquals(16, populated.activeFilterCount)
     }
 
     @Test

@@ -15,6 +15,7 @@ import dev.iamqwert.fonts.data.model.CompareLayoutMode
 import dev.iamqwert.fonts.data.model.FontFamilyItem
 import dev.iamqwert.fonts.data.model.FontFilterState
 import dev.iamqwert.fonts.data.model.FontSortOrder
+import dev.iamqwert.fonts.data.model.FontTagGroup
 import dev.iamqwert.fonts.data.model.FontViewMode
 import dev.iamqwert.fonts.data.model.LibraryState
 import dev.iamqwert.fonts.data.model.SelectionBagState
@@ -55,6 +56,7 @@ data class FontsUiState(
     val availableCategories: List<String> = emptyList(),
     val availableStrokes: List<String> = emptyList(),
     val availableAxes: List<AxisRegistryEntry> = emptyList(),
+    val availableTagGroups: Map<FontTagGroup, List<String>> = emptyMap(),
     val availableSubsets: List<String> = emptyList(),
     val axisRegistry: Map<String, AxisRegistryEntry> = emptyMap(),
     val isRefreshing: Boolean = false,
@@ -137,6 +139,18 @@ class FontsViewModel internal constructor(
                     defaultValue = 0f,
                 )
             }
+        val tagFrequency = catalog.families
+            .flatMap { it.tags }
+            .groupingBy { it }
+            .eachCount()
+        val tagGroups = FontTagGroup.entries.associateWith { group ->
+            tagFrequency.entries
+                .asSequence()
+                .filter { (path, _) -> path.startsWith(group.prefix) }
+                .sortedWith(compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key })
+                .map { it.key }
+                .toList()
+        }.filterValues { it.isNotEmpty() }
         val familyByName = catalog.families.associateBy { it.family }
         val notoFamilies = catalog.families
             .filter(NotoCatalog::isNotoFamily)
@@ -147,6 +161,7 @@ class FontsViewModel internal constructor(
             strokes = strokes,
             subsets = availableSubsets,
             topAxes = topAxes,
+            tagGroups = tagGroups,
             registryMap = registryMap,
             familyByName = familyByName,
             notoFamilies = notoFamilies,
@@ -158,16 +173,21 @@ class FontsViewModel internal constructor(
         catalogDerivedFlow,
     ) { f, derived ->
         val q = f.query.trim().lowercase()
+        val selectedTagsByGroup = f.selectedTags.groupBy { FontTagGroup.fromTagPath(it) }
         val filtered = derived.families.filter { fam ->
             val qOk = q.isEmpty() ||
                 fam.family.lowercase().contains(q) ||
                 fam.designers.any { it.lowercase().contains(q) } ||
                 fam.category.lowercase().contains(q) ||
-                fam.classifications.any { it.lowercase().contains(q) }
+                fam.classifications.any { it.lowercase().contains(q) } ||
+                fam.tags.any { it.lowercase().contains(q) }
             val catOk = f.selectedCategories.isEmpty() || f.selectedCategories.any { fam.matchesCategory(it) }
             val strokeOk = f.selectedStrokes.isEmpty() || f.selectedStrokes.contains(fam.stroke)
             val axesOk = f.selectedAxes.isEmpty() || f.selectedAxes.all { tag ->
                 fam.axes.any { it.tag.equals(tag, ignoreCase = true) }
+            }
+            val tagsOk = selectedTagsByGroup.isEmpty() || selectedTagsByGroup.values.all { groupTags ->
+                groupTags.any { fam.tags.contains(it) }
             }
             val subOk = f.selectedSubset == null || fam.subsets.contains(f.selectedSubset)
             val varOk = !f.variableOnly || fam.isVariable
@@ -178,7 +198,7 @@ class FontsViewModel internal constructor(
             val thicknessOk = f.minThickness <= 0 || (fam.thickness != null && fam.thickness >= f.minThickness)
             val slantOk = f.minSlant <= 0 || (fam.slant != null && fam.slant >= f.minSlant)
             val widthOk = f.minWidth <= 0 || (fam.width != null && fam.width >= f.minWidth)
-            qOk && catOk && strokeOk && axesOk && subOk && varOk && colorOk && italicOk && notoOk && stylesOk && thicknessOk && slantOk && widthOk
+            qOk && catOk && strokeOk && axesOk && tagsOk && subOk && varOk && colorOk && italicOk && notoOk && stylesOk && thicknessOk && slantOk && widthOk
         }
 
         val sorted = when (f.sortOrder) {
@@ -211,6 +231,7 @@ class FontsViewModel internal constructor(
             availableCategories = derived.categories,
             availableStrokes = derived.strokes,
             availableAxes = derived.topAxes,
+            availableTagGroups = derived.tagGroups,
             availableSubsets = derived.subsets,
             axisRegistry = derived.registryMap,
             isRefreshing = refreshing,
@@ -293,6 +314,17 @@ class FontsViewModel internal constructor(
         }
     }
 
+    fun toggleTag(tagPath: String) {
+        filter.update { state ->
+            val next = if (state.selectedTags.contains(tagPath)) {
+                state.selectedTags - tagPath
+            } else {
+                state.selectedTags + tagPath
+            }
+            state.copy(selectedTags = next)
+        }
+    }
+
     fun setSubset(subset: String?) {
         filter.update { it.copy(selectedSubset = if (it.selectedSubset == subset) null else subset) }
     }
@@ -344,6 +376,7 @@ class FontsViewModel internal constructor(
                 selectedCategories = emptySet(),
                 selectedStrokes = emptySet(),
                 selectedAxes = emptySet(),
+                selectedTags = emptySet(),
                 selectedSubset = null,
                 variableOnly = false,
                 colorOnly = false,
@@ -477,6 +510,7 @@ class FontsViewModel internal constructor(
         val strokes: List<String>,
         val subsets: List<String>,
         val topAxes: List<AxisRegistryEntry>,
+        val tagGroups: Map<FontTagGroup, List<String>>,
         val registryMap: Map<String, AxisRegistryEntry>,
         val familyByName: Map<String, FontFamilyItem>,
         val notoFamilies: List<FontFamilyItem>,

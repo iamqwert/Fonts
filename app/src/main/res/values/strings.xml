@@ -120,6 +120,12 @@
     <string name="filter_width">Width</string>
     <string name="property_level_value">≥ %1$d</string>
     <string name="filter_axes">Variable axes</string>
+    <string name="filter_feeling">Feeling</string>
+    <string name="filter_appearance">Appearance</string>
+    <string name="filter_calligraphy">Calligraphy</string>
+    <string name="filter_serif_style">Serif style</string>
+    <string name="filter_sans_style">Sans Serif style</string>
+    <string name="filter_seasonal">Seasonal</string>
 
     <string name="compare_fonts">Compare</string>
     <string name="compare_title">Compare fonts</string>

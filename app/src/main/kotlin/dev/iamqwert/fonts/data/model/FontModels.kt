@@ -23,6 +23,21 @@ data class AxisRegistryEntry(
     val description: String = "",
 )
 
+enum class FontTagGroup(val prefix: String) {
+    FEELING("/Expressive/"),
+    APPEARANCE("/Theme/"),
+    CALLIGRAPHY("/Script/"),
+    SERIF("/Serif/"),
+    SANS("/Sans/"),
+    SEASONAL("/Seasonal/"),
+    ;
+
+    companion object {
+        fun fromTagPath(tagPath: String): FontTagGroup? =
+            entries.firstOrNull { tagPath.startsWith(it.prefix) }
+    }
+}
+
 @Immutable
 @Serializable
 data class FontFamilyItem(
@@ -35,6 +50,7 @@ data class FontFamilyItem(
     val thickness: Int? = null,
     val slant: Int? = null,
     val width: Int? = null,
+    val tags: List<String> = emptyList(),
     val sizeBytes: Long = 0L,
     val subsets: List<String> = emptyList(),
     val variants: List<String> = listOf("400"),
@@ -101,6 +117,7 @@ data class FontFilterState(
     val selectedCategories: Set<String> = emptySet(),
     val selectedStrokes: Set<String> = emptySet(),
     val selectedAxes: Set<String> = emptySet(),
+    val selectedTags: Set<String> = emptySet(),
     val selectedSubset: String? = null,
     val variableOnly: Boolean = false,
     val colorOnly: Boolean = false,
@@ -119,6 +136,7 @@ data class FontFilterState(
         get() = selectedCategories.size +
             selectedStrokes.size +
             selectedAxes.size +
+            selectedTags.size +
             (if (selectedSubset != null) 1 else 0) +
             (if (variableOnly) 1 else 0) +
             (if (colorOnly) 1 else 0) +

@@ -32,6 +32,7 @@ class FontsViewModelTest {
             thickness = 7,
             slant = 2,
             width = 6,
+            tags = listOf("/Expressive/Business", "/Sans/Neo Grotesque"),
             variants = listOf("400", "500", "700"),
             axes = listOf(FontAxis("wght", 100f, 900f, 400f)),
             defaultSort = 1,
@@ -44,6 +45,7 @@ class FontsViewModelTest {
             thickness = 4,
             slant = 6,
             width = 5,
+            tags = listOf("/Expressive/Fancy", "/Serif/Transitional"),
             variants = listOf("400", "400i", "700", "700i"),
             axes = listOf(FontAxis("wght", 400f, 900f, 400f)),
             defaultSort = 2,
@@ -129,6 +131,15 @@ class FontsViewModelTest {
         vm.clearFilters()
         vm.setMinWidth(6)
         assertEquals(listOf("Inter"), vm.uiState.value.families.map { it.family })
+
+        vm.clearFilters()
+        // Same-group OR: Business or Fancy matches both Inter and Playfair Display
+        vm.toggleTag("/Expressive/Business")
+        vm.toggleTag("/Expressive/Fancy")
+        assertEquals(listOf("Inter", "Playfair Display"), vm.uiState.value.families.map { it.family })
+        // Cross-group AND: narrowing with Serif Transitional keeps only Playfair Display
+        vm.toggleTag("/Serif/Transitional")
+        assertEquals(listOf("Playfair Display"), vm.uiState.value.families.map { it.family })
 
         vm.clearFilters()
         vm.setSortOrder(FontSortOrder.POPULAR)
