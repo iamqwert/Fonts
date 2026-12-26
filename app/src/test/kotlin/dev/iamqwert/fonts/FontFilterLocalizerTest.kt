@@ -1,5 +1,6 @@
 package dev.iamqwert.fonts
 
+import dev.iamqwert.fonts.ui.fonts.fontAxisDisplayName
 import dev.iamqwert.fonts.ui.fonts.fontCategoryLabel
 import dev.iamqwert.fonts.ui.fonts.fontStrokeLabel
 import dev.iamqwert.fonts.ui.fonts.subsetDisplayName
@@ -50,5 +51,20 @@ class FontFilterLocalizerTest {
         assertEquals("衬线笔画", fontStrokeLabel("Serif", isChinese = true))
         assertEquals("粗衬线", fontStrokeLabel("Slab Serif", isChinese = true))
         assertEquals("Slab Serif", fontStrokeLabel("Slab Serif", isChinese = false))
+    }
+
+    @Test
+    fun fontAxisDisplayName_localizesKnownAxesWithoutParentheses() {
+        assertEquals("字重", fontAxisDisplayName("wght", "Weight", isChinese = true))
+        assertEquals("字宽", fontAxisDisplayName("wdth", "Width", isChinese = true))
+        assertEquals("倾斜", fontAxisDisplayName("slnt", "Slant", isChinese = true))
+        assertEquals("光学尺寸", fontAxisDisplayName("opsz", "Optical Size", isChinese = true))
+        assertEquals("粗细微调", fontAxisDisplayName("GRAD", "Grade", isChinese = true))
+        assertEquals("圆角", fontAxisDisplayName("ROND", "Roundness", isChinese = true))
+
+        assertEquals("Weight", fontAxisDisplayName("wght", "Weight", isChinese = false))
+        assertEquals("Optical Size", fontAxisDisplayName("opsz", "Optical Size", isChinese = false))
+        assertEquals("Custom Axis", fontAxisDisplayName("CUST", "Custom Axis", isChinese = true))
+        assertEquals("CUST", fontAxisDisplayName("CUST", null, isChinese = true))
     }
 }

@@ -789,6 +789,7 @@ fun SymbolAxesPanel(
     onReset: () -> Unit,
     onChangeFinished: () -> Unit = {},
     containerColor: Color = MaterialTheme.colorScheme.surfaceContainerLow,
+    showHeader: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
     Surface(
@@ -800,17 +801,19 @@ fun SymbolAxesPanel(
             modifier = Modifier.padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp),
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Text(
-                    text = stringResource(R.string.variable_axes),
-                    style = MaterialTheme.typography.titleSmall,
-                )
-                TextButton(onClick = onReset, enabled = !axes.isDefault) {
-                    Text(stringResource(R.string.reset))
+            if (showHeader) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(R.string.variable_axes),
+                        style = MaterialTheme.typography.titleSmall,
+                    )
+                    TextButton(onClick = onReset, enabled = !axes.isDefault) {
+                        Text(stringResource(R.string.reset))
+                    }
                 }
             }
 
@@ -864,6 +867,21 @@ fun SymbolAxesPanel(
                 onValueChange = { onChange(axes.copy(opticalSize = it)) },
                 onValueChangeFinished = onChangeFinished,
             )
+
+            if (!showHeader) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End,
+                ) {
+                    TextButton(
+                        onClick = onReset,
+                        enabled = !axes.isDefault,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                    ) {
+                        Text(stringResource(R.string.reset))
+                    }
+                }
+            }
         }
     }
 }

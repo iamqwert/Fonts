@@ -525,6 +525,7 @@ fun IconDetailContent(
                 onReset = onResetAxes,
                 onChangeFinished = onAxesFinished,
                 containerColor = MaterialTheme.colorScheme.surfaceContainer,
+                showHeader = false,
             )
         }
         }

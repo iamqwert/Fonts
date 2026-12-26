@@ -40,6 +40,7 @@ import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.FilledTonalButton
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearWavyProgressIndicator
@@ -89,6 +90,7 @@ import dev.iamqwert.fonts.ui.components.ClearFocusOnImeDismissEffect
 import dev.iamqwert.fonts.ui.components.CodeSnippetCard
 import dev.iamqwert.fonts.ui.components.ExpressiveSlider
 import dev.iamqwert.fonts.ui.components.FontPreviewText
+import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import dev.iamqwert.fonts.ui.components.sharedFontTitle
 import kotlinx.coroutines.launch
 import java.io.File
@@ -384,11 +386,16 @@ fun FontDetailScreen(
             val composedFamily = remember(activeTypeface) {
                 activeTypeface?.let { FontFamily(it) } ?: FontFamily.SansSerif
             }
+            val isChinese = rememberIsChinese()
             val isTypographyModified = abs(specimenSizeSp - 38f) > 0.5f ||
                 abs(specimenLineHeightMultiplier - 1.38f) > 0.02f ||
                 abs(specimenLetterSpacingSp) > 0.05f
+            val isAxesModified = family.axes.any { axis ->
+                abs((axisValues[axis.tag] ?: axis.defaultValue) - axis.defaultValue) > 0.01f
+            }
+            val isTesterModified = isTypographyModified || isAxesModified
 
-            // Interactive Specimen Tester
+            // Interactive Specimen Tester (Typography + Variable Axes)
             Surface(
                 modifier = Modifier.fillMaxWidth(),
                 shape = RoundedCornerShape(28.dp),
@@ -404,12 +411,13 @@ fun FontDetailScreen(
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(stringResource(R.string.type_tester), style = MaterialTheme.typography.titleSmall)
-                        if (isTypographyModified) {
+                        if (isTesterModified) {
                             TextButton(
                                 onClick = {
                                     specimenSizeSp = 38f
                                     specimenLineHeightMultiplier = 1.38f
                                     specimenLetterSpacingSp = 0f
+                                    family.axes.forEach { axisValues[it.tag] = it.defaultValue }
                                 },
                                 contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
                             ) {
@@ -500,6 +508,20 @@ fun FontDetailScreen(
                         onValueChange = { specimenLetterSpacingSp = it },
                         valueRange = -2f..6f,
                     )
+                    if (family.isVariable) {
+                        HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.35f))
+                        family.axes.forEach { axis ->
+                            val reg = state.axisRegistry[axis.tag]
+                            val valNow = axisValues[axis.tag] ?: axis.defaultValue
+                            TypographySliderRow(
+                                label = fontAxisDisplayName(axis.tag, reg?.displayName, isChinese),
+                                valueLabel = String.format(Locale.US, "%.0f", valNow),
+                                value = valNow,
+                                onValueChange = { axisValues[axis.tag] = it },
+                                valueRange = axis.min..axis.max,
+                            )
+                        }
+                    }
                 }
             }
 
@@ -518,66 +540,6 @@ fun FontDetailScreen(
                     onOpenCompare()
                 },
             )
-
-            // Live Variable Axes controls
-            if (family.isVariable) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    shape = RoundedCornerShape(24.dp),
-                    color = MaterialTheme.colorScheme.surfaceContainerLow,
-                ) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically,
-                        ) {
-                            Text(
-                                text = stringResource(R.string.variable_axes),
-                                style = MaterialTheme.typography.titleSmall,
-                            )
-                            TextButton(
-                                onClick = {
-                                    family.axes.forEach { axisValues[it.tag] = it.defaultValue }
-                                },
-                            ) {
-                                Text(stringResource(R.string.reset))
-                            }
-                        }
-
-                        family.axes.forEach { axis ->
-                            val reg = state.axisRegistry[axis.tag]
-                            val valNow = axisValues[axis.tag] ?: axis.defaultValue
-                            Column {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.SpaceBetween,
-                                    verticalAlignment = Alignment.CenterVertically,
-                                ) {
-                                    Text(
-                                        text = "${reg?.displayName ?: axis.tag} (${axis.tag})",
-                                        style = MaterialTheme.typography.bodyMedium,
-                                        color = MaterialTheme.colorScheme.onSurface,
-                                    )
-                                    Text(
-                                        text = "%.0f".format(valNow),
-                                        style = MaterialTheme.typography.labelLarge,
-                                        color = MaterialTheme.colorScheme.primary,
-                                    )
-                                }
-                                ExpressiveSlider(
-                                    value = valNow,
-                                    onValueChange = { axisValues[axis.tag] = it },
-                                    valueRange = axis.min..axis.max,
-                                )
-                            }
-                        }
-                    }
-                }
-            }
 
             // Metadata card
             Surface(

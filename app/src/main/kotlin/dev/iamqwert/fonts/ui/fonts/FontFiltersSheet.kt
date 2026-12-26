@@ -1,23 +1,28 @@
 package dev.iamqwert.fonts.ui.fonts
 
+import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ExpandLess
+import androidx.compose.material.icons.rounded.ExpandMore
 import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.SheetValue
@@ -28,14 +33,21 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.iamqwert.fonts.R
 import dev.iamqwert.fonts.data.model.FontSortOrder
@@ -44,7 +56,7 @@ import dev.iamqwert.fonts.ui.components.rememberIsChinese
 import java.util.Locale
 import kotlin.math.roundToInt
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 internal fun FontFiltersSheet(
     state: FontsUiState,
@@ -215,73 +227,177 @@ internal fun FontFiltersSheet(
             val isChinese = rememberIsChinese()
 
             // Classification (Category)
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.category), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    state.availableCategories.forEach { cat ->
-                        FilterTile(
-                            label = fontCategoryLabel(cat, isChinese),
-                            selected = state.filter.selectedCategories.contains(cat),
-                            onClick = { onToggleCategory(cat) },
-                        )
-                    }
+            CollapsibleFilterSection(title = stringResource(R.string.category)) {
+                state.availableCategories.forEach { cat ->
+                    FilterTile(
+                        label = fontCategoryLabel(cat, isChinese),
+                        selected = state.filter.selectedCategories.contains(cat),
+                        onClick = { onToggleCategory(cat) },
+                    )
                 }
             }
 
             // Decorative Stroke
             if (state.availableStrokes.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.decorative_stroke), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.availableStrokes.forEach { stroke ->
-                            FilterTile(
-                                label = fontStrokeLabel(stroke, isChinese),
-                                selected = state.filter.selectedStrokes.contains(stroke),
-                                onClick = { onToggleStroke(stroke) },
-                            )
-                        }
+                CollapsibleFilterSection(title = stringResource(R.string.decorative_stroke)) {
+                    state.availableStrokes.forEach { stroke ->
+                        FilterTile(
+                            label = fontStrokeLabel(stroke, isChinese),
+                            selected = state.filter.selectedStrokes.contains(stroke),
+                            onClick = { onToggleStroke(stroke) },
+                        )
                     }
                 }
             }
 
             // Variable Axes Filter
             if (state.availableAxes.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text(stringResource(R.string.filter_axes), style = MaterialTheme.typography.titleSmall)
-                    FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        state.availableAxes.forEach { axis ->
-                            val label = if (axis.displayName.equals(axis.tag, ignoreCase = true)) {
-                                axis.tag
-                            } else {
-                                "${axis.tag} · ${axis.displayName}"
-                            }
-                            FilterTile(
-                                label = label,
-                                selected = state.filter.selectedAxes.contains(axis.tag),
-                                onClick = { onToggleAxis(axis.tag) },
-                            )
-                        }
+                CollapsibleFilterSection(title = stringResource(R.string.filter_axes)) {
+                    state.availableAxes.forEach { axis ->
+                        FilterTile(
+                            label = fontAxisDisplayName(axis.tag, axis.displayName, isChinese),
+                            selected = state.filter.selectedAxes.contains(axis.tag),
+                            onClick = { onToggleAxis(axis.tag) },
+                        )
                     }
                 }
             }
 
             // Language / Writing System
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(stringResource(R.string.writing_system), style = MaterialTheme.typography.titleSmall)
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            CollapsibleFilterSection(title = stringResource(R.string.writing_system)) {
+                FilterTile(
+                    label = stringResource(R.string.all_categories),
+                    selected = state.filter.selectedSubset == null,
+                    onClick = { onSelectSubset(null) },
+                )
+                state.availableSubsets.forEach { sub ->
                     FilterTile(
-                        label = stringResource(R.string.all_categories),
-                        selected = state.filter.selectedSubset == null,
-                        onClick = { onSelectSubset(null) },
+                        label = subsetDisplayName(sub, isChinese),
+                        selected = state.filter.selectedSubset == sub,
+                        onClick = { onSelectSubset(sub) },
                     )
-                    state.availableSubsets.forEach { sub ->
-                        FilterTile(
-                            label = subsetDisplayName(sub, isChinese),
-                            selected = state.filter.selectedSubset == sub,
-                            onClick = { onSelectSubset(sub) },
-                        )
-                    }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CollapsibleFilterSection(
+    title: String,
+    collapsedMaxLines: Int = 2,
+    content: @Composable () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    var hasOverflow by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(title, style = MaterialTheme.typography.titleSmall)
+            if (hasOverflow) {
+                TextButton(
+                    onClick = { expanded = !expanded },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 0.dp),
+                ) {
+                    Text(
+                        text = stringResource(if (expanded) R.string.collapse else R.string.expand),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Spacer(Modifier.size(2.dp))
+                    Icon(
+                        imageVector = if (expanded) Icons.Rounded.ExpandLess else Icons.Rounded.ExpandMore,
+                        contentDescription = null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                }
+            }
+        }
+        CollapsibleChipFlowRow(
+            collapsedMaxLines = collapsedMaxLines,
+            expanded = expanded,
+            horizontalSpacing = 6.dp,
+            verticalSpacing = 6.dp,
+            onOverflowChanged = { overflow ->
+                if (hasOverflow != overflow) {
+                    hasOverflow = overflow
+                }
+            },
+            modifier = Modifier
+                .fillMaxWidth()
+                .animateContentSize(),
+            content = content,
+        )
+    }
+}
+
+@Composable
+private fun CollapsibleChipFlowRow(
+    collapsedMaxLines: Int,
+    expanded: Boolean,
+    horizontalSpacing: Dp,
+    verticalSpacing: Dp,
+    onOverflowChanged: (Boolean) -> Unit,
+    modifier: Modifier = Modifier,
+    content: @Composable () -> Unit,
+) {
+    Layout(
+        content = content,
+        modifier = modifier,
+    ) { measurables, constraints ->
+        val hSpacingPx = horizontalSpacing.roundToPx()
+        val vSpacingPx = verticalSpacing.roundToPx()
+        val maxWidth = constraints.maxWidth
+        val childConstraints = constraints.copy(minWidth = 0, minHeight = 0)
+
+        val rows = mutableListOf<MutableList<Placeable>>()
+        val rowHeights = mutableListOf<Int>()
+        var currentRow = mutableListOf<Placeable>()
+        var currentRowWidth = 0
+        var currentRowHeight = 0
+
+        measurables.forEach { measurable ->
+            val placeable = measurable.measure(childConstraints)
+            val neededWidth = if (currentRow.isEmpty()) placeable.width else currentRowWidth + hSpacingPx + placeable.width
+            if (currentRow.isNotEmpty() && neededWidth > maxWidth) {
+                rows.add(currentRow)
+                rowHeights.add(currentRowHeight)
+                currentRow = mutableListOf(placeable)
+                currentRowWidth = placeable.width
+                currentRowHeight = placeable.height
+            } else {
+                currentRow.add(placeable)
+                currentRowWidth = neededWidth
+                currentRowHeight = maxOf(currentRowHeight, placeable.height)
+            }
+        }
+        if (currentRow.isNotEmpty()) {
+            rows.add(currentRow)
+            rowHeights.add(currentRowHeight)
+        }
+
+        val overflow = rows.size > collapsedMaxLines
+        onOverflowChanged(overflow)
+
+        val visibleRowCount = if (expanded) rows.size else minOf(rows.size, collapsedMaxLines)
+        val totalHeight = if (visibleRowCount == 0) {
+            0
+        } else {
+            rowHeights.take(visibleRowCount).sum() + vSpacingPx * (visibleRowCount - 1)
+        }
+
+        layout(width = maxWidth, height = totalHeight) {
+            var y = 0
+            for (rowIndex in 0 until visibleRowCount) {
+                var x = 0
+                rows[rowIndex].forEach { placeable ->
+                    placeable.placeRelative(x = x, y = y)
+                    x += placeable.width + hSpacingPx
+                }
+                y += rowHeights[rowIndex] + vSpacingPx
             }
         }
     }
@@ -408,4 +524,53 @@ internal fun subsetDisplayName(subset: String, isChinese: Boolean): String {
         "tamil" -> "Tamil"
         else -> subset.replace('-', ' ').replaceFirstChar { it.uppercase() }
     }
+}
+
+internal fun fontAxisDisplayName(
+    tag: String,
+    fallbackDisplayName: String?,
+    isChinese: Boolean,
+): String {
+    if (isChinese) {
+        when (tag.trim()) {
+            "wght" -> return "字重"
+            "wdth" -> return "字宽"
+            "slnt" -> return "倾斜"
+            "ital" -> return "斜体"
+            "opsz" -> return "光学尺寸"
+            "GRAD" -> return "粗细微调"
+            "FILL" -> return "填充"
+            "ROND" -> return "圆角"
+            "CASL" -> return "随性度"
+            "CRSV" -> return "手写连笔"
+            "MONO" -> return "等宽"
+            "SOFT" -> return "柔和度"
+            "WONK" -> return "趣味变形"
+            "XTRA" -> return "字腔宽度"
+            "XOPQ" -> return "竖画粗细"
+            "YOPQ" -> return "横画粗细"
+            "YTAS" -> return "升部高度"
+            "YTDE" -> return "降部深度"
+            "YTFI" -> return "数字高度"
+            "YTLC" -> return "小写字高"
+            "YTUC" -> return "大写字高"
+            "SHRP" -> return "锐度"
+            "FLAR" -> return "喇叭口"
+            "VOLM" -> return "体积"
+            "ELSH" -> return "笔画形态"
+            "ELGR" -> return "笔画粗细"
+            "SHLN" -> return "阴影线"
+            "BNCE" -> return "弹跳感"
+            "INFM" -> return "非正式度"
+            "SPAC" -> return "间距"
+            "HEXP" -> return "超宽展开"
+            "MORF" -> return "形态变换"
+            "BLED" -> return "墨晕"
+            "SCAN" -> return "扫描线"
+            "YEAR" -> return "年代"
+            "EDPT" -> return "景深"
+            "EHLT" -> return "高光"
+        }
+    }
+    return fallbackDisplayName?.takeIf { it.isNotBlank() } ?: tag
 }

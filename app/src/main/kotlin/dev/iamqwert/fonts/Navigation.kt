@@ -83,6 +83,7 @@ import dev.iamqwert.fonts.ui.fonts.FontDetailScreen
 import dev.iamqwert.fonts.ui.fonts.FontsScreen
 import dev.iamqwert.fonts.ui.fonts.FontsViewModel
 import dev.iamqwert.fonts.ui.fonts.NotoScreen
+import dev.iamqwert.fonts.ui.icons.IconDetailSheet
 import dev.iamqwert.fonts.ui.icons.IconsScreen
 import dev.iamqwert.fonts.ui.icons.IconsViewModel
 import dev.iamqwert.fonts.ui.knowledge.KnowledgeScreen
@@ -104,6 +105,7 @@ fun MainNavigation(
     var selectedTab by rememberSaveable { mutableStateOf(MainTab.ICONS) }
     var selectedWideFontFamily by rememberSaveable { mutableStateOf<String?>(null) }
     var showAboutDialog by rememberSaveable { mutableStateOf(false) }
+    var showOverlayIconDetail by rememberSaveable { mutableStateOf(false) }
     val snackbarHostState = remember { SnackbarHostState() }
     val searchFocusTrigger = remember { MutableSharedFlow<Unit>(extraBufferCapacity = 1) }
     val scope = rememberCoroutineScope()
@@ -124,6 +126,7 @@ fun MainNavigation(
 
     LaunchedEffect(pendingLaunchTarget) {
         val target = pendingLaunchTarget ?: return@LaunchedEffect
+        showOverlayIconDetail = false
         while (backStack.size > 1) {
             backStack.removeLastOrNull()
         }
@@ -197,6 +200,11 @@ fun MainNavigation(
                     when {
                         showAboutDialog -> {
                             showAboutDialog = false
+                            true
+                        }
+                        showOverlayIconDetail -> {
+                            showOverlayIconDetail = false
+                            iconsViewModel.selectIcon(null)
                             true
                         }
                         backStack.size > 1 -> {
@@ -443,9 +451,8 @@ fun MainNavigation(
                             onBack = { backStack.removeLastOrNull() },
                             onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
                             onOpenIcon = { name, style ->
-                                selectedTab = MainTab.ICONS
                                 iconsViewModel.selectIconByName(name, style)
-                                backStack.removeLastOrNull()
+                                showOverlayIconDetail = true
                             },
                         )
                     }
@@ -458,9 +465,8 @@ fun MainNavigation(
                             onBack = { backStack.removeLastOrNull() },
                             onOpenFontDetail = { family -> backStack.add(FontDetailRoute(family)) },
                             onOpenIcon = { name, style ->
-                                selectedTab = MainTab.ICONS
                                 iconsViewModel.selectIconByName(name, style)
-                                backStack.removeLastOrNull()
+                                showOverlayIconDetail = true
                             },
                         )
                     }
@@ -497,6 +503,41 @@ fun MainNavigation(
                 .align(Alignment.BottomCenter)
                 .padding(bottom = navBottom + 86.dp, start = 16.dp, end = 16.dp),
         )
+
+        if (showOverlayIconDetail && backStack.lastOrNull() != HomeRoute) {
+            val iconsState by iconsViewModel.uiState.collectAsStateWithLifecycle()
+            val selected = iconsState.selectedIcon
+            if (selected != null) {
+                IconDetailSheet(
+                    icon = selected,
+                    style = iconsState.filter.style,
+                    axes = iconsState.selectedIconAxes,
+                    svg = iconsState.selectedIconSvg,
+                    isLoadingSvg = iconsState.isLoadingSvg,
+                    inBag = iconsState.bag.containsIcon(selected.name, iconsState.filter.style),
+                    isFavorite = iconsState.library.isIconFavorite(selected.name, iconsState.filter.style),
+                    typefaceCache = iconsViewModel.typefaceCache,
+                    onAxesChange = iconsViewModel::updateSelectedIconAxes,
+                    onAxesFinished = { iconsViewModel.refreshSelectedSvg() },
+                    onResetAxes = {
+                        iconsViewModel.resetSelectedIconAxes()
+                        iconsViewModel.refreshSelectedSvg()
+                    },
+                    onToggleBag = { iconsViewModel.toggleIconInBag(selected) },
+                    onToggleFavorite = { iconsViewModel.toggleFavoriteIcon(selected) },
+                    onExportSvg = { ctx -> iconsViewModel.exportSvg(ctx, selected) },
+                    onExportPng = { ctx, sizePx, tintColor -> iconsViewModel.exportPng(ctx, selected, sizePx, tintColor) },
+                    onExportXml = { ctx -> iconsViewModel.exportVectorXml(ctx, selected) },
+                    onSharePng = { ctx, sizePx, tintColor -> iconsViewModel.sharePng(ctx, selected, sizePx, tintColor) },
+                    onShareSvg = { ctx -> iconsViewModel.shareSvg(ctx, selected) },
+                    onShowMessage = showMessage,
+                    onDismiss = {
+                        showOverlayIconDetail = false
+                        iconsViewModel.selectIcon(null)
+                    },
+                )
+            }
+        }
 
         if (showAboutDialog) {
             StorageAboutDialog(
